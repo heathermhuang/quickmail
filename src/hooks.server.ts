@@ -6,6 +6,7 @@ import { DOMAIN_COOKIE } from '$lib/server/constants';
 import { listAddressesForUser, listDomains } from '$lib/server/domains';
 
 const PUBLIC_PREFIXES = [
+	'/',
 	'/login',
 	'/setup',
 	'/api/auth',
