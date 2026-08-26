@@ -3,21 +3,8 @@ import { authorizeApiRequest } from '$lib/server/api-access';
 import { getUserByApiToken, readBearerToken } from '$lib/server/api-tokens';
 import { countUsers, getUserFromSession, readSessionToken } from '$lib/server/auth';
 import { DOMAIN_COOKIE } from '$lib/server/constants';
+import { PRE_SETUP_PATHS, isPublicPath } from '$lib/server/public-paths';
 import { listAddressesForUser, listDomains } from '$lib/server/domains';
-
-const PUBLIC_PREFIXES = [
-	'/',
-	'/login',
-	'/setup',
-	'/api/auth',
-	'/api/setup',
-	'/api/webhooks',
-	'/install.sh'
-];
-
-function isPublicPath(pathname: string): boolean {
-	return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
 
 function jsonError(error: string, status: number): Response {
 	return new Response(JSON.stringify({ error }), {
@@ -102,11 +89,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const needsSetup = db ? (await countUsers(db)) === 0 : false;
 
-	if (
-		needsSetup &&
-		pathname !== '/setup' &&
-		pathname !== '/install.sh'
-	) {
+	if (needsSetup && !PRE_SETUP_PATHS.includes(pathname)) {
 		throw redirect(303, '/setup');
 	}
 

@@ -1,0 +1,239 @@
+    <p class="lede">This policy explains what Researcher.Me does with personal data, and what the
+    mobile operating systems prevent us from doing.</p>
+
+    <nav class="toc" aria-labelledby="toc-h">
+      <h2 id="toc-h">Contents</h2>
+      <ol>
+        <li><a href="#s1">Who we are</a></li>
+        <li><a href="#s2">Scope</a></li>
+        <li><a href="#s3">Where we are a controller</a></li>
+        <li><a href="#s4">Where we are a processor</a></li>
+        <li><a href="#s5">Limits and commitments</a></li>
+        <li><a href="#s6">Device users</a></li>
+        <li><a href="#s7">Sub-processors</a></li>
+        <li><a href="#s8">International transfers</a></li>
+        <li><a href="#s9">Retention</a></li>
+        <li><a href="#s10">Security</a></li>
+        <li><a href="#s11">Your rights</a></li>
+        <li><a href="#s12">Changes</a></li>
+      </ol>
+    </nav>
+
+    <div class="note">
+      <p>We hold two roles, and they are governed differently.</p>
+      <p>For visitors to this site, prospects and our own staff, we are a <strong>controller</strong>.
+      We decide why and how that data is processed.</p>
+      <p>For device and management data from a customer's fleet, we are a <strong>processor</strong>.
+      The customer organisation is the controller. It decides which devices are managed and who is
+      enrolled, and we act on its instructions. If your device was enrolled by an employer or a
+      research operator, your controller is that organisation, not us.</p>
+    </div>
+
+    <h2 id="s1"><span class="num">01</span>Who we are</h2>
+    <p>Researcher.Me is operated by Magic Crystal Limited, a company incorporated in Hong Kong SAR, of
+    28 Wellington Street, Central, Hong Kong.</p>
+    <p>Write to us at <a class="link" href="mailto:support@researcher.me">support@researcher.me</a>.</p>
+
+    <h2 id="s2"><span class="num">02</span>Scope</h2>
+    <p>This policy covers the researcher.me website, enquiries and account administration, and the
+    personal data we process for customers when managing their device fleets.</p>
+    <p>It does not cover the applications our customers deploy through the platform, such as research
+    applications or a transport operator's dispatch software. Those are controlled by the customer that
+    deploys them, under its own privacy notice. Ask that organisation what its applications collect.</p>
+
+    <h2 id="s3"><span class="num">03</span>Where we are a controller</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Data</th><th>Purpose</th><th>Lawful basis</th></tr></thead>
+      <tbody>
+        <tr><td>Name, work email, company, role</td><td>Answering enquiries and managing the customer relationship</td><td>Legitimate interests, and performance of a contract once one exists</td></tr>
+        <tr><td>Console credentials and audit records</td><td>Authenticating administrators and recording who did what</td><td>Performance of a contract, and our legitimate interest in platform security</td></tr>
+        <tr><td>Billing and contract records</td><td>Performing the contract, and meeting tax and accounting obligations</td><td>Performance of a contract, and legal obligation</td></tr>
+      </tbody>
+    </table></div>
+    <p>We run no analytics and set no advertising or tracking cookies. This site loads no third-party
+    analytics, tag manager, session recorder or advertising pixel. The only cookies we set are your
+    sign-in session, your selected domain, and a short-lived cookie during first-run setup. All three
+    are strictly necessary, which is why you are not asked to consent to them.</p>
+
+    <h2 id="s4"><span class="num">04</span>Where we are a processor</h2>
+    <p>We process device and management data on our customers' instructions. What is available depends
+    on who owns the device. A customer configures what its deployment needs, and we can surface only
+    what the operating system exposes to a management service.</p>
+
+    <h3>Every managed device</h3>
+    <ul>
+      <li>Enrolment status, enrolment date, assigned policy and its applied state</li>
+      <li>Manufacturer and model, operating system version, build and security patch level</li>
+      <li>Policy compliance state, and any setting that could not be applied</li>
+      <li>Status of management commands issued by the customer's administrator</li>
+      <li>Managed application inventory and installation state. On a personally owned device this
+      covers the work container only.</li>
+    </ul>
+
+    <h3>Company-owned devices, where the customer enables it</h3>
+    <p>On devices the customer owns, it can switch on further reporting. These are standard enterprise
+    device management capabilities. Each is configured per tenant and off until enabled.</p>
+    <ul>
+      <li>Hardware identifiers: serial number, IMEI, MEID and network hardware addresses</li>
+      <li>Hardware and power telemetry: battery level and health, temperature, memory, storage, power
+      and boot events</li>
+      <li>Security posture and device settings: encryption state, screen lock, developer options,
+      unknown-source installation, Google Play Protect verification</li>
+      <li>Application reporting: installed managed applications, versions and running state</li>
+      <li>Display and system properties reported by the device</li>
+      <li>The security and activity logs Android provides for company-owned devices</li>
+      <li>Network state, including connected Wi-Fi and mobile network identifiers</li>
+    </ul>
+    <p>Our policies can also grant runtime permissions to the applications a customer deploys, such as
+    location, camera, microphone or storage, so those applications work without prompting a worker
+    mid-task. Granting a permission does not give us the data that application collects. What it
+    collects is governed by its own notice and consent.</p>
+
+    <h3>Location</h3>
+    <p>Where a deployment requires location, our policies can enable location services on a
+    company-owned device and grant location permission to the customer's own application. That
+    application reports location to that customer. It does not pass through our platform and we do not
+    store it.</p>
+    <p>We can locate a company-owned device that an administrator has placed in Lost Mode, so a lost or
+    stolen device can be recovered.</p>
+    <p>On a personally owned device under work profile or User Enrollment management, location is not
+    available to us. See <a class="link" href="#s5">§5</a>.</p>
+
+    <h3>Account identifiers</h3>
+    <ul>
+      <li>The managed account identifier used to enrol the device</li>
+      <li>Where the customer uses its own identity provider, the identifier that provider returns</li>
+    </ul>
+
+    <h2 id="s5"><span class="num">05</span>Limits and commitments</h2>
+
+    <h3>The personal-device boundary</h3>
+    <p>Android and iOS enforce the limits below. They are not settings we can change. On personally
+    owned devices under Android work profile or Apple User Enrollment management, we cannot access:</p>
+    <ul>
+      <li>Personal applications, or any list of what is installed outside the work container</li>
+      <li>Personal messages, email, photos, files, contacts or browsing history</li>
+      <li>Screen content, keystrokes or on-screen activity</li>
+      <li>Application usage or battery data outside the work container</li>
+      <li>Personal accounts or credentials, which cannot cross the container boundary</li>
+      <li>Location, and hardware identifiers such as serial number and IMEI. Apple User Enrollment
+      withholds serial number, UDID, IMEI and MAC address from the management service entirely.</li>
+    </ul>
+    <p>We cannot erase a personally owned device or change its passcode. We can remove the work
+    container and everything inside it, and nothing else. The device user can remove it too, at any
+    time.</p>
+
+    <h3>What our platform does not do</h3>
+    <p>These describe the Researcher.Me platform. They are not restrictions on the applications our
+    customers deploy. A customer's research, dispatch or line-of-business application is governed by
+    its own privacy notice, its own consent, and the app store terms it is published under. We are a
+    device management provider, not the publisher of our customers' software.</p>
+    <ul>
+      <li>Our platform does not use accessibility services, notification listeners, SMS or call log
+      access, or network traffic interception to learn anything about a device or its user.</li>
+      <li>Our platform does not access advertising identifiers. They are not available to a device
+      management service in any case.</li>
+      <li>We do not use device reports as a source of research data, trip data, or any measure of a
+      worker's behaviour or productivity.</li>
+      <li>We do not gate device functionality on payment, shift compliance or task completion, and we
+      do not offer device financing.</li>
+      <li>We do not build platform features whose purpose is monitoring a person rather than managing a
+      device.</li>
+    </ul>
+
+    <h2 id="s6"><span class="num">06</span>Device users</h2>
+    <p>If your device is managed with Researcher.Me, the organisation that issued or enrolled it
+    decides what is managed and why. Send your questions and any request to exercise your rights to
+    that organisation. We will help them answer you if they ask us to.</p>
+    <h3>What you see, and what you control</h3>
+    <ul>
+      <li><strong>Android work profile.</strong> Setup tells you the profile is managed by your
+      organisation and what it can and cannot see, before you finish. Managed applications carry a
+      briefcase badge. You can turn the work profile off from the launcher or Settings, which pauses
+      every managed application without deleting anything.</li>
+      <li><strong>Android fully managed and dedicated devices.</strong> These are company-owned and
+      managed in full. A setup screen names the managing organisation before enrolment completes.</li>
+      <li><strong>Apple User Enrollment.</strong> You are told the device is being enrolled and what
+      management can do. A separate managed Apple Account keeps work data apart from your own.</li>
+      <li><strong>Removing management.</strong> Removing the work profile or the enrolment deletes every
+      managed application and its data. Your personal profile is untouched.</li>
+    </ul>
+
+    <h2 id="s7"><span class="num">07</span>Sub-processors</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
+      <tbody>
+        <tr><td>Cloudflare, Inc.</td><td>Hosting, database, object storage and transactional email</td><td>Primary database region: Asia-Pacific. Requests are served from Cloudflare's global edge.</td></tr>
+        <tr><td>Google LLC</td><td>Android Enterprise device management and managed Google Play</td><td>Global</td></tr>
+        <tr><td>Apple Inc.</td><td>Apple push notification and device management services</td><td>Global</td></tr>
+      </tbody>
+    </table></div>
+    <p>We keep this list current and give customers 30 days' notice before adding or replacing a
+    sub-processor, so there is time to object.</p>
+
+    <h2 id="s8"><span class="num">08</span>International transfers</h2>
+    <p>Magic Crystal Limited is a Hong Kong company, and Hong Kong's Personal Data (Privacy) Ordinance
+    governs us directly. Platform data is held in Cloudflare's Asia-Pacific region and served from
+    Cloudflare's global edge network.</p>
+    <p>Where we process personal data for a customer established in the European Economic Area or the
+    United Kingdom, we do so as a processor. Hong Kong has no European Commission adequacy decision, so
+    for those customers we enter into the Standard Contractual Clauses, or the UK International Data
+    Transfer Addendum, as part of our data processing agreement. We will support a transfer impact
+    assessment on request.</p>
+    <p>If your organisation needs data to remain in a particular region, tell us before you contract.
+    Where the platform runs is much cheaper to decide at the start than to change later.</p>
+
+    <h2 id="s9"><span class="num">09</span>Retention</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Data</th><th>Retention</th></tr></thead>
+      <tbody>
+        <tr><td>Device management records for an active fleet</td><td>For the term of the customer agreement</td></tr>
+        <tr><td>Records after a device is unenrolled</td><td>90 days, then deleted</td></tr>
+        <tr><td>Records after a customer contract ends</td><td>Returned or deleted within 30 days of a written request, and within 90 days of termination in any case</td></tr>
+        <tr><td>Administrator audit logs</td><td>12 months, so we can investigate security incidents and answer customers' accountability questions</td></tr>
+        <tr><td>Enquiry and prospect data</td><td>24 months from last contact, unless a contract begins</td></tr>
+        <tr><td>Billing and contract records</td><td>7 years, as Hong Kong tax and company law require</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="s10"><span class="num">10</span>Security</h2>
+    <p>What we do. We hold no certifications and claim none.</p>
+    <ul>
+      <li><strong>In transit.</strong> All traffic is HTTPS. Session cookies are set <code>Secure</code>,
+      <code>HttpOnly</code> and <code>SameSite=Lax</code>, so they are never sent in plaintext and page
+      scripts cannot read them.</li>
+      <li><strong>At rest.</strong> Databases and object storage are encrypted at rest by our hosting
+      provider.</li>
+      <li><strong>Credentials.</strong> We never store administrator passwords. They are hashed with
+      PBKDF2-HMAC-SHA256 at 100,000 iterations under a unique random salt, and verified in constant
+      time. Session and API tokens come from 256 bits of cryptographic randomness and are stored only
+      as SHA-256 digests, so a database disclosure yields no usable token.</li>
+      <li><strong>Access control.</strong> Every non-public route requires an authenticated session or a
+      scoped API token. Administrative functions require an administrator account. Access to production
+      is limited to those who need it.</li>
+      <li><strong>Tenant separation.</strong> A customer's administrators can reach only their own
+      organisation's devices and records.</li>
+      <li><strong>Logging.</strong> Administrative actions are recorded with the acting account and a
+      timestamp.</li>
+      <li><strong>Incident response.</strong> If we become aware of a personal data breach affecting a
+      customer's data, we notify that customer within 72 hours with what we know, what we are doing and
+      what we recommend. The customer decides on notification to a regulator or to individuals, and we
+      give them what they need to do it.</li>
+    </ul>
+
+    <h2 id="s11"><span class="num">11</span>Your rights</h2>
+    <p>Where we are a controller, you can ask for access to your personal data, or its correction,
+    erasure, restriction or portability, and you can object to processing. Write to
+    <a class="link" href="mailto:support@researcher.me">support@researcher.me</a> and we will reply
+    within 30 days.</p>
+    <p>If our reply does not satisfy you, you can complain to the Office of the Privacy Commissioner for
+    Personal Data, Hong Kong (<a class="link" href="https://www.pcpd.org.hk">pcpd.org.hk</a>). In the
+    European Economic Area or the United Kingdom you can also complain to your national supervisory
+    authority.</p>
+    <p>Where we are a processor, we pass requests to the relevant customer and help them respond.</p>
+
+    <h2 id="s12"><span class="num">12</span>Changes</h2>
+    <p>This policy carries an effective date at the top. We give customers at least 30 days' notice by
+    email before a change that materially affects how we handle their data or their device users' data.
+    Corrections that do not change our practices, such as a typo or a clearer sentence, take effect when
+    published.</p>
