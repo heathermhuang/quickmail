@@ -14,6 +14,7 @@ describe('isPublicPath', () => {
 			assert.equal(isPublicPath(p), true, `${p} should be public`);
 		}
 		assert.equal(isPublicPath('/api/auth/login'), true);
+		assert.equal(isPublicPath('/api/auth/pair'), true);
 		assert.equal(isPublicPath('/api/webhooks/inbound'), true);
 	});
 
@@ -46,7 +47,11 @@ describe('isPublicPath', () => {
 			'/api/domains/select',
 			'/api/tokens',
 			'/api/admin/users',
-			'/api/attachments/1'
+			'/api/attachments/1',
+			'/api/auth/me',
+			'/api/auth/session',
+			'/api/auth/pair-codes',
+			'/api/auth/complete-setup'
 		];
 		for (const p of gated) {
 			assert.equal(isPublicPath(p), false, `${p} must require a session`);

@@ -1,10 +1,24 @@
 import { redirect, type Handle } from '@sveltejs/kit';
-import { authorizeApiRequest } from '$lib/server/api-access';
+import { authorizeApiRequest, canAccessDuringFirstLogin } from '$lib/server/api-access';
 import { getUserByApiToken, readBearerToken } from '$lib/server/api-tokens';
-import { countUsers, getUserFromSession, readSessionToken } from '$lib/server/auth';
-import { DOMAIN_COOKIE } from '$lib/server/constants';
+import {
+	countUsers,
+	getAuthenticatedSession,
+	readSessionToken
+} from '$lib/server/auth';
+import { DOMAIN_COOKIE, UI_THEME_COOKIE, UI_THEME_COOKIE_MAX_AGE } from '$lib/server/constants';
 import { PRE_SETUP_PATHS, isPublicPath } from '$lib/server/public-paths';
 import { listAddressesForUser, listDomains } from '$lib/server/domains';
+import { getUserLocale } from '$lib/server/locale';
+import { getUserUiTheme } from '$lib/server/ui-theme';
+import { BUILTIN_THEME_IDS, DEFAULT_UI_THEME, parseThemeId } from '$lib/ui-theme/ids';
+import {
+	DEFAULT_LOCALE,
+	LOCALE_COOKIE,
+	LOCALE_COOKIE_MAX_AGE,
+	localeFromAcceptLanguage,
+	matchLocale
+} from '$lib/i18n/locales';
 
 function jsonError(error: string, status: number): Response {
 	return new Response(JSON.stringify({ error }), {
@@ -13,8 +27,37 @@ function jsonError(error: string, status: number): Response {
 	});
 }
 
+function render(
+	event: Parameters<Handle>[0]['event'],
+	resolve: Parameters<Handle>[0]['resolve']
+): ReturnType<Handle> {
+	const uiTheme = event.locals.uiTheme || DEFAULT_UI_THEME;
+	const locale = event.locals.locale || DEFAULT_LOCALE;
+	return resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace(
+				'<html lang="en">',
+				`<html lang="${locale}" data-ui-theme="${uiTheme}">`
+			)
+	});
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const db = event.platform?.env.DB;
+	const { pathname } = event.url;
+	const forwardedProtocol = event.request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+	const effectiveProtocol = forwardedProtocol ? `${forwardedProtocol}:` : event.url.protocol;
+	const isLocalDevelopment =
+		event.url.hostname === 'localhost' ||
+		event.url.hostname === '127.0.0.1' ||
+		event.url.hostname === '[::1]';
+
+	if (effectiveProtocol === 'http:' && !isLocalDevelopment) {
+		const secureUrl = new URL(event.url);
+		secureUrl.protocol = 'https:';
+		throw redirect(308, secureUrl.toString());
+	}
+
 	event.locals.user = null;
 	event.locals.authMethod = null;
 	event.locals.apiScopes = [];
@@ -22,23 +65,36 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.domains = [];
 	event.locals.addresses = [];
 	event.locals.activeDomainId = null;
-
-	const { pathname } = event.url;
+	event.locals.currentSessionId = null;
+	event.locals.uiTheme = parseThemeId(event.cookies.get(UI_THEME_COOKIE), BUILTIN_THEME_IDS);
+	event.locals.locale =
+		matchLocale(event.cookies.get(LOCALE_COOKIE)) ??
+		localeFromAcceptLanguage(event.request.headers.get('accept-language'));
 
 	if (db) {
-		const session = readSessionToken(event.cookies);
-		event.locals.user = await getUserFromSession(db, session);
-		if (event.locals.user) {
+		// Browser sessions take precedence so an incidental or stale Authorization
+		// header cannot downgrade a legitimate cookie-authenticated API request.
+		const cookieSession = await getAuthenticatedSession(db, readSessionToken(event.cookies));
+		if (cookieSession && !cookieSession.isMobile) {
+			event.locals.user = cookieSession.user;
+			event.locals.currentSessionId = cookieSession.sessionId;
 			event.locals.authMethod = 'session';
 		} else if (pathname.startsWith('/api/')) {
 			const bearer = readBearerToken(event.request);
 			if (bearer) {
-				const auth = await getUserByApiToken(db, bearer);
-				if (auth) {
-					event.locals.user = auth.user;
+				const apiToken = await getUserByApiToken(db, bearer);
+				if (apiToken) {
+					event.locals.user = apiToken.user;
 					event.locals.authMethod = 'api_token';
-					event.locals.apiScopes = auth.scopes;
-					event.locals.apiTokenId = auth.tokenId;
+					event.locals.apiScopes = apiToken.scopes;
+					event.locals.apiTokenId = apiToken.tokenId;
+				} else {
+					const bearerSession = await getAuthenticatedSession(db, bearer);
+					if (bearerSession?.isMobile) {
+						event.locals.user = bearerSession.user;
+						event.locals.currentSessionId = bearerSession.sessionId;
+						event.locals.authMethod = 'mobile_session';
+					}
 				}
 			}
 		}
@@ -46,32 +102,53 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	// Webhooks authenticate with a signature, not a session.
 	if (pathname.startsWith('/api/webhooks/')) {
-		return resolve(event);
+		return render(event, resolve);
 	}
 
 	if (db && event.locals.user) {
-		const [domains, addresses] = await Promise.all([
-			listDomains(db),
-			listAddressesForUser(db, event.locals.user.id)
-		]);
+		if (event.locals.user.must_change_password) {
+			event.locals.domains = [];
+			event.locals.addresses = [];
+		} else {
+			const [domains, addresses] = await Promise.all([
+				listDomains(db),
+				listAddressesForUser(db, event.locals.user.id)
+			]);
 
-		event.locals.domains = domains;
-		event.locals.addresses = addresses;
+			event.locals.domains = domains;
+			event.locals.addresses = addresses;
 
-		// Scripts pass `?domain=`; the dashboard uses a cookie.
-		const requested = pathname.startsWith('/api/')
-			? event.url.searchParams.get('domain')
-			: event.cookies.get(DOMAIN_COOKIE);
-		event.locals.activeDomainId =
-			requested && domains.some((domain) => domain.id === requested) ? requested : null;
+			// Scripts pass `?domain=`; the dashboard uses a cookie.
+			const requested = pathname.startsWith('/api/')
+				? event.url.searchParams.get('domain')
+				: event.cookies.get(DOMAIN_COOKIE);
+			event.locals.activeDomainId =
+				requested && domains.some((domain) => domain.id === requested) ? requested : null;
+		}
+	}
+
+	if (event.locals.user?.must_change_password && event.locals.authMethod === 'api_token') {
+		event.locals.user = null;
+		event.locals.authMethod = null;
+		event.locals.apiScopes = [];
+		event.locals.apiTokenId = null;
 	}
 
 	if (pathname.startsWith('/api/')) {
 		if (isPublicPath(pathname)) {
-			return resolve(event);
+			return render(event, resolve);
 		}
 		if (!event.locals.user || !event.locals.authMethod) {
 			return jsonError('Unauthorized', 401);
+		}
+		if (
+			event.locals.user.must_change_password &&
+			!canAccessDuringFirstLogin(pathname, event.request.method)
+		) {
+			return jsonError('Complete account setup before continuing', 403);
+		}
+		if (canAccessDuringFirstLogin(pathname, event.request.method)) {
+			return render(event, resolve);
 		}
 
 		const access = authorizeApiRequest({
@@ -84,7 +161,32 @@ export const handle: Handle = async ({ event, resolve }) => {
 			return jsonError(access.error, access.status);
 		}
 
-		return resolve(event);
+		return render(event, resolve);
+	}
+
+	if (db && event.locals.user && !event.locals.user.must_change_password) {
+		const [storedTheme, storedLocale] = await Promise.all([
+			getUserUiTheme(db, event.locals.user.id),
+			getUserLocale(db, event.locals.user.id)
+		]);
+		event.locals.uiTheme = storedTheme;
+		event.locals.locale = storedLocale;
+		if (event.cookies.get(UI_THEME_COOKIE) !== storedTheme) {
+			event.cookies.set(UI_THEME_COOKIE, storedTheme, {
+				path: '/',
+				maxAge: UI_THEME_COOKIE_MAX_AGE,
+				sameSite: 'lax',
+				httpOnly: false
+			});
+		}
+		if (event.cookies.get(LOCALE_COOKIE) !== storedLocale) {
+			event.cookies.set(LOCALE_COOKIE, storedLocale, {
+				path: '/',
+				maxAge: LOCALE_COOKIE_MAX_AGE,
+				sameSite: 'lax',
+				httpOnly: false
+			});
+		}
 	}
 
 	const needsSetup = db ? (await countUsers(db)) === 0 : false;
@@ -100,22 +202,33 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (!needsSetup && !event.locals.user) {
 			throw redirect(303, '/login');
 		}
-		return resolve(event);
+		return render(event, resolve);
 	}
 
 	if (pathname === '/login') {
 		if (event.locals.user) {
-			throw redirect(303, '/inbox');
+			throw redirect(303, event.locals.user.must_change_password ? '/account/setup' : '/inbox');
 		}
-		return resolve(event);
+		return render(event, resolve);
 	}
 
 	if (isPublicPath(pathname)) {
-		return resolve(event);
+		return render(event, resolve);
 	}
 
 	if (!event.locals.user) {
 		throw redirect(303, '/login');
+	}
+
+	if (event.locals.user.must_change_password) {
+		if (pathname !== '/account/setup') {
+			throw redirect(303, '/account/setup');
+		}
+		return render(event, resolve);
+	}
+
+	if (pathname === '/account/setup') {
+		throw redirect(303, '/inbox');
 	}
 
 	// Nothing works until a provider domain is connected and the user owns an
@@ -134,5 +247,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 		throw redirect(303, '/inbox');
 	}
 
-	return resolve(event);
+	return render(event, resolve);
 };

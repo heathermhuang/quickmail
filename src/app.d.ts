@@ -41,6 +41,12 @@ declare global {
 			addresses: MailAddress[];
 			/** Active domain filter, or null for the combined inbox. */
 			activeDomainId: string | null;
+			/** Server-only id of the session credential used for this request. */
+			currentSessionId: string | null;
+			/** Active UI theme id (Zero, Classic, or a drop-in folder). */
+			uiTheme: string;
+			/** Active UI locale (en, fr, zh-CN, es). */
+			locale: string;
 		}
 	}
 }

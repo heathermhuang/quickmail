@@ -106,11 +106,43 @@ test('phone gestures follow the 900px shell, not desktop pointer type', () => {
 	}
 });
 
+test('stacked swipe wrapper does not become a phone column on desktop', () => {
+	const source = readFileSync(join(root, 'src/lib/components/SwipeBack.svelte'), 'utf8');
+	assert.match(source, /@media \(min-width:\s*901px\)[\s\S]*display:\s*contents/);
+});
+
+test('compose is not a centred reading column on desktop', () => {
+	const source = readFileSync(join(root, 'src/themes/classic/Shell.svelte'), 'utf8');
+	assert.match(source, /const NARROW = \['\/mail', '\/settings'\]/);
+	assert.doesNotMatch(source, /NARROW = \[[^\]]*\/compose/);
+});
+
+test('composer fill layout is phone-only', () => {
+	const source = readFileSync(join(root, 'src/lib/components/RichTextEditor.svelte'), 'utf8');
+	const style = source.split('<style>')[1] ?? '';
+	const desktop = style.split('@media (max-width: 900px)')[0] ?? '';
+	assert.doesNotMatch(desktop, /\.editor-shell-fill\s*\{/);
+	assert.match(style, /@media \(max-width: 900px\)[\s\S]*\.editor-shell-fill/);
+});
+
 test('service worker is a classic worker, not a Vite module', () => {
 	const source = readFileSync(join(root, 'src/service-worker.ts'), 'utf8');
 	assert.match(source, /addEventListener\('install'/);
 	assert.match(source, /addEventListener\('push'/);
+	assert.match(source, /postMessage/);
+	assert.match(source, /mail:changed/);
 	assert.doesNotMatch(source, /import\s+['"]\/@fs/);
+});
+
+test('signed-in shell refreshes the mailbox without a manual reload', () => {
+	const layout = readFileSync(join(root, 'src/routes/+layout.svelte'), 'utf8');
+	assert.match(layout, /MailboxLiveSync/);
+	const live = readFileSync(join(root, 'src/lib/mail/live.ts'), 'utf8');
+	assert.match(live, /mailboxSyncUrl/);
+	assert.match(live, /startMailboxLiveSync/);
+	assert.match(live, /MAIL_CHANGED_MESSAGE/);
+	const sync = readFileSync(join(root, 'src/lib/mail/sync.ts'), 'utf8');
+	assert.match(sync, /\/api\/mail\/sync/);
 });
 
 test('PWA manifest is standalone and points at real icons', () => {

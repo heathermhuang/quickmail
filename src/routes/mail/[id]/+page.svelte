@@ -6,6 +6,9 @@
 	import ThreadMessage from '$lib/components/ThreadMessage.svelte';
 	import { htmlToPlainText, isHtmlEmpty } from '$lib/utils/html';
 	import { hasInAppHistory, requestSkipViewTransition } from '$lib/app-chrome';
+	import { APP_NAME } from '$lib/constants';
+	import { plural, t } from '$lib/i18n';
+	import { page } from '$app/stores';
 	import type { OutboundAttachmentInput } from '$lib/types';
 	import type { PageData } from './$types';
 
@@ -17,12 +20,45 @@
 	let sending = $state(false);
 	let error = $state('');
 
+	type ForwardTarget = { kind: 'thread' } | { kind: 'message'; id: string };
+	let forwardTarget = $state<ForwardTarget | null>(null);
+	let forwardTo = $state('');
+	let forwardHtml = $state('');
+	let includeAttachments = $state(true);
+
 	const messages = $derived(data.messages);
 	const latest = $derived(messages[messages.length - 1]);
 	const starred = $derived(messages.some((message) => message.is_starred));
+	const forwardOpen = $derived(forwardTarget !== null);
+	const forwardedMessages = $derived.by(() => {
+		const target = forwardTarget;
+		if (target?.kind === 'message') {
+			return messages.filter((message) => message.id === target.id);
+		}
+		return target?.kind === 'thread' ? messages : [];
+	});
+
+	/** A forward carries the files of exactly the message(s) it copies. */
+	const forwardFiles = $derived(
+		forwardedMessages.reduce((count, message) => count + message.attachments.length, 0)
+	);
+	const forwardFrom = $derived.by(() => {
+		const selected = forwardedMessages[forwardedMessages.length - 1];
+		return selected
+			? selected.direction === 'inbound'
+				? selected.to_addr
+				: selected.from_addr
+			: null;
+	});
 
 	const backHref = $derived(
-		data.trashed ? '/trash' : latest?.direction === 'outbound' ? '/sent' : '/inbox'
+		data.trashed
+			? '/trash'
+			: data.archived
+				? '/inbox?view=archive'
+				: latest?.direction === 'outbound'
+					? '/sent'
+					: '/inbox'
 	);
 
 	/**
@@ -53,9 +89,9 @@
 	const collapsedCount = $derived(messages.filter((message) => !opened.has(message.id)).length);
 
 	/** Flags apply to the conversation, not to the message that opened it. */
-	async function patch(body: Record<string, boolean>) {
+	async function patch(body: Record<string, boolean>): Promise<Response | undefined> {
 		if (!latest) return;
-		await fetch(`/api/mail/${latest.id}`, {
+		return fetch(`/api/mail/${latest.id}`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(body)
@@ -70,6 +106,20 @@
 	async function markUnread() {
 		await patch({ isRead: false });
 		goto(backHref);
+	}
+
+	async function toggleArchive() {
+		error = '';
+		try {
+			const response = await patch({ archived: !data.archived });
+			if (!response?.ok) {
+				error = t('mailbox.couldNotUpdateConversation');
+				return;
+			}
+			goto(data.archived ? '/inbox?view=archive' : '/inbox');
+		} catch {
+			error = t('mailbox.conversationNetwork');
+		}
 	}
 
 	async function trash() {
@@ -97,6 +147,65 @@
 		goto('/trash');
 	}
 
+	/** Reply and forward share the space below the thread, so only one is open. */
+	function openReply() {
+		forwardTarget = null;
+		replyOpen = !replyOpen;
+		error = '';
+	}
+
+	function openForward(target: ForwardTarget) {
+		replyOpen = false;
+		const sameTarget =
+			forwardTarget?.kind === target.kind &&
+			(target.kind === 'thread' ||
+				(forwardTarget.kind === 'message' && forwardTarget.id === target.id));
+		forwardTarget = sameTarget ? null : target;
+		includeAttachments = true;
+		error = '';
+	}
+
+	/** Forward the explicitly selected message, or the server-resolved whole thread. */
+	async function sendForward(event: SubmitEvent) {
+		event.preventDefault();
+		if (!forwardTarget || !forwardTo.trim()) return;
+
+		sending = true;
+		error = '';
+
+		try {
+			const endpoint =
+				forwardTarget.kind === 'thread'
+					? `/api/mail/thread/${encodeURIComponent(data.threadId)}/forward`
+					: `/api/mail/${encodeURIComponent(forwardTarget.id)}/forward`;
+			const res = await fetch(endpoint, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					to: forwardTo,
+					html: isHtmlEmpty(forwardHtml) ? undefined : forwardHtml,
+					text: isHtmlEmpty(forwardHtml) ? undefined : htmlToPlainText(forwardHtml),
+					includeAttachments
+				})
+			});
+			const body = await res.json();
+			if (!res.ok) {
+				error = body.error ?? t('thread.failedToForward');
+				return;
+			}
+
+			forwardTo = '';
+			forwardHtml = '';
+			forwardTarget = null;
+			// The forward is our own message now, so the mailbox has changed.
+			await invalidateAll();
+		} catch {
+			error = t('common.networkError');
+		} finally {
+			sending = false;
+		}
+	}
+
 	/** Replies continue from the newest message, so the chain stays intact. */
 	async function sendReply(event: SubmitEvent) {
 		event.preventDefault();
@@ -117,7 +226,7 @@
 			});
 			const body = await res.json();
 			if (!res.ok) {
-				error = body.error ?? 'Failed to send';
+				error = body.error ?? t('compose.failedToSend');
 				return;
 			}
 
@@ -127,7 +236,7 @@
 			// The sent reply is now part of this conversation.
 			await invalidateAll();
 		} catch {
-			error = 'Network error';
+			error = t('common.networkError');
 		} finally {
 			sending = false;
 		}
@@ -135,7 +244,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.subject} — Mail</title>
+	<title>{data.subject} — {APP_NAME}</title>
 </svelte:head>
 
 <div class="mail-page">
@@ -143,7 +252,7 @@
 		<a
 			href={backHref}
 			class="btn-ghost back-btn"
-			aria-label="Back"
+			aria-label={t('common.back')}
 			onclick={(event) => {
 				if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 				event.preventDefault();
@@ -158,51 +267,74 @@
 				type="button"
 				class="icon-btn"
 				class:starred
-				aria-label={starred ? 'Remove star' : 'Add star'}
+				aria-label={starred ? t('mailbox.removeStar') : t('mailbox.addStar')}
 				onclick={toggleStar}
 			>
 				<Icon name={starred ? 'star-fill' : 'star-line'} size={16} />
 			</button>
 
 			{#if data.trashed}
-				<button type="button" class="icon-btn" aria-label="Restore" onclick={restore}>
+				<button type="button" class="icon-btn" aria-label={t('mailbox.restore')} onclick={restore}>
 					<Icon name="arrow-go-back-line" size={16} />
 				</button>
 				<button
 					type="button"
 					class="icon-btn danger"
-					aria-label="Delete permanently"
+					aria-label={t('mailbox.deletePermanently')}
 					onclick={destroy}
 				>
 					<Icon name="delete-bin-2-line" size={16} />
 				</button>
 			{:else}
-				<button type="button" class="icon-btn" aria-label="Mark as unread" onclick={markUnread}>
+				<button type="button" class="icon-btn" aria-label={t('mailbox.markUnread')} onclick={markUnread}>
 					<Icon name="mail-line" size={16} />
 				</button>
-				<button type="button" class="icon-btn" aria-label="Move to trash" onclick={trash}>
+				<button
+					type="button"
+					class="icon-btn"
+					aria-label={data.archived ? t('mailbox.moveToInbox') : t('nav.archive')}
+					onclick={toggleArchive}
+				>
+					<Icon name={data.archived ? 'inbox-line' : 'archive-line'} size={16} />
+				</button>
+				<button type="button" class="icon-btn" aria-label={t('mailbox.moveToTrash')} onclick={trash}>
 					<Icon name="delete-bin-line" size={16} />
 				</button>
 			{/if}
 
-			<button type="button" class="btn-primary reply-launch" onclick={() => (replyOpen = !replyOpen)}>
+			<button
+				type="button"
+				class="btn-ghost forward-all-launch"
+				class:active={forwardOpen}
+				aria-label={t('thread.forwardAll')}
+				onclick={() => openForward({ kind: 'thread' })}
+			>
+				<Icon name="share-forward-line" size={16} />
+				<span>{t('thread.forwardAll')}</span>
+			</button>
+
+			<button type="button" class="btn-primary reply-launch" onclick={openReply}>
 				<Icon name="reply-line" size={16} />
-				{replyOpen ? 'Close' : 'Reply'}
+				{replyOpen ? t('common.close') : t('thread.reply')}
 			</button>
 		</div>
 	</header>
+
+	{#if error && !forwardOpen && !replyOpen}
+		<p class="reply-status" role="alert">{error}</p>
+	{/if}
 
 	<article class="surface-lg mail-card">
 		<div class="subject-row">
 			<h1>{data.subject}</h1>
 			{#if messages.length > 1}
-				<span class="thread-count">{messages.length} messages</span>
+				<span class="thread-count">{plural($page.data.locale, 'thread.messagesCount', 'thread.messagesCount', messages.length)}</span>
 			{/if}
 		</div>
 
 		{#if collapsedCount > 0}
 			<button type="button" class="expand-all" onclick={expandAll}>
-				Expand all {messages.length} messages
+				{t('thread.expandAll', { count: messages.length })}
 			</button>
 		{/if}
 
@@ -210,41 +342,101 @@
 			{#each messages as message (message.id)}
 				<ThreadMessage
 					{message}
+					receivedLabel={message.received_label}
 					expanded={opened.has(message.id)}
 					onToggle={() => toggleMessage(message.id)}
+					onForward={() => openForward({ kind: 'message', id: message.id })}
 				/>
 			{/each}
 		</div>
 	</article>
 
-	{#if replyOpen}
+	{#if forwardOpen}
+		<form class="reply-section" onsubmit={sendForward}>
+			<p class="forward-context">
+				{forwardTarget?.kind === 'thread'
+					? t('thread.forwardingAll', { count: forwardedMessages.length })
+					: t('thread.forwardingOne')}
+			</p>
+			<div class="forward-row">
+				<label class="field-label" for="forward-to">{t('compose.to')}</label>
+				<input
+					id="forward-to"
+					type="text"
+					bind:value={forwardTo}
+					placeholder={t('compose.recipientPlaceholder')}
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					required
+					class="field-input"
+				/>
+			</div>
+			{#if forwardFrom}
+				<p class="reply-from">
+					{t('compose.from')}
+					<strong>{forwardFrom}</strong>
+				</p>
+			{/if}
+
+			<RichTextEditor
+				bind:html={forwardHtml}
+				embedded
+				minHeight={140}
+				placeholder={t('thread.notePlaceholder')}
+			/>
+
+			{#if forwardFiles > 0}
+				<label class="forward-files">
+					<input type="checkbox" bind:checked={includeAttachments} />
+					{plural($page.data.locale, 'compose.includeAttachments', 'compose.includeAttachmentsPlural', forwardFiles)}
+				</label>
+			{/if}
+
+			<div class="reply-footer forward-footer">
+				<div class="reply-actions">
+					<button type="button" class="btn-ghost" onclick={() => (forwardTarget = null)}>
+						{t('common.cancel')}
+					</button>
+					<button type="submit" class="btn-primary" disabled={sending}>
+						<Icon name="share-forward-line" size={16} />
+						{sending ? t('common.sending') : t('thread.forward')}
+					</button>
+				</div>
+			</div>
+
+			{#if error}
+				<p class="reply-status">{error}</p>
+			{/if}
+		</form>
+	{:else if replyOpen}
 		<form class="reply-section" onsubmit={sendReply}>
 			<p class="reply-to">
-				Replying to
+				{t('thread.replyingTo')}
 				<strong>
 					{latest?.direction === 'inbound' ? latest.from_addr : latest?.to_addr}
 				</strong>
 			</p>
 			{#if data.replyFrom}
 				<p class="reply-from">
-					From
+					{t('compose.from')}
 					<strong>
 						{#if data.replyFromName}{data.replyFromName} · {/if}{data.replyFrom}
 					</strong>
 				</p>
 			{/if}
 
-			<RichTextEditor bind:html={replyHtml} embedded minHeight={160} placeholder="Reply…" />
+			<RichTextEditor bind:html={replyHtml} embedded minHeight={160} placeholder={t('thread.replyPlaceholder')} />
 
 			<div class="reply-footer">
 				<AttachmentPicker bind:attachments={replyAttachments} />
 				<div class="reply-actions">
 					<button type="button" class="btn-ghost" onclick={() => (replyOpen = false)}>
-						Cancel
+						{t('common.cancel')}
 					</button>
 					<button type="submit" class="btn-primary" disabled={sending}>
 						<Icon name="send-plane-2-fill" size={16} />
-						{sending ? 'Sending…' : 'Send'}
+						{sending ? t('common.sending') : t('common.send')}
 					</button>
 				</div>
 			</div>
@@ -254,9 +446,9 @@
 			{/if}
 		</form>
 	{:else}
-		<button type="button" class="reply-prompt" onclick={() => (replyOpen = true)}>
+		<button type="button" class="reply-prompt" onclick={openReply}>
 			<Icon name="reply-line" size={15} />
-			Reply
+			{t('thread.reply')}
 		</button>
 	{/if}
 </div>
@@ -277,6 +469,23 @@
 
 	.toolbar-actions :global(.icon-btn.starred) {
 		color: var(--color-star);
+	}
+
+	.toolbar-actions :global(.icon-btn.active) {
+		background: var(--color-accent-soft);
+		color: var(--color-accent-text);
+	}
+
+	.forward-all-launch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		font-size: 0.8125rem;
+	}
+
+	.forward-all-launch.active {
+		background: var(--color-accent-soft);
+		color: var(--color-accent-text);
 	}
 
 	.toolbar-actions :global(.icon-btn.danger:hover) {
@@ -336,6 +545,13 @@
 		color: var(--color-muted);
 	}
 
+	.forward-context {
+		margin: 0 0 0.5rem;
+		font-size: 0.8125rem;
+		font-weight: 500;
+		color: var(--color-text-secondary);
+	}
+
 	.reply-from {
 		margin: 0.25rem 0 0.625rem;
 	}
@@ -344,6 +560,32 @@
 	.reply-from strong {
 		font-weight: 500;
 		color: var(--color-text-secondary);
+	}
+
+	.forward-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-bottom: 0.625rem;
+		box-shadow: inset 0 -1px 0 var(--color-line);
+	}
+
+	.forward-row .field-label {
+		width: 2.5rem;
+	}
+
+	.forward-footer {
+		justify-content: flex-end;
+	}
+
+	.forward-files {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.625rem;
+		font-size: 0.8125rem;
+		color: var(--color-muted);
+		cursor: pointer;
 	}
 
 	.reply-footer {
@@ -418,6 +660,10 @@
 		}
 
 		.reply-launch {
+			display: none;
+		}
+
+		.forward-all-launch span {
 			display: none;
 		}
 

@@ -13,8 +13,8 @@
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-		<meta name="apple-mobile-web-app-title" content="Mail" />
-		<meta name="application-name" content="Mail" />
+		<meta name="apple-mobile-web-app-title" content="Quickinbox" />
+		<meta name="application-name" content="Quickinbox" />
 		<meta name="format-detection" content="telephone=no" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
@@ -52,18 +52,32 @@
 			// Resolve the theme before first paint so there is no light flash.
 			(() => {
 				try {
-					const stored = localStorage.getItem('mail:theme') || 'system';
+					const stored =
+						localStorage.getItem('quickinbox:theme') ||
+						localStorage.getItem('mail:theme') ||
+						'system';
 					const dark =
 						stored === 'dark' ||
 						(stored === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
 					document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-					const color = dark ? '#17171a' : '#ffffff';
+					const cookieTheme = document.cookie
+						.split('; ')
+						.find((part) => part.startsWith('qi_ui_theme='))
+						?.slice('qi_ui_theme='.length);
+					const uiStored =
+						(cookieTheme ? decodeURIComponent(cookieTheme) : '') ||
+						localStorage.getItem('quickinbox:ui-theme') ||
+						'zero';
+					const ui = /^[a-z0-9-]+$/.test(uiStored) ? uiStored : 'zero';
+					document.documentElement.dataset.uiTheme = ui;
+					const color = ui === 'zero' ? (dark ? '#141414' : '#ffffff') : dark ? '#17171a' : '#ffffff';
 					document.documentElement.style.background = color;
 					for (const theme of document.querySelectorAll('meta[name="theme-color"]')) {
 						theme.setAttribute('content', color);
 					}
 				} catch {
 					document.documentElement.dataset.theme = 'light';
+					document.documentElement.dataset.uiTheme = 'zero';
 				}
 			})();
 		</script>

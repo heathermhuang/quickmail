@@ -15,7 +15,8 @@ export const PUBLIC_PREFIXES = [
 	'/setup',
 	'/privacy',
 	'/terms',
-	'/api/auth',
+	'/api/auth/login',
+	'/api/auth/pair',
 	'/api/setup',
 	'/api/webhooks',
 	'/install.sh'

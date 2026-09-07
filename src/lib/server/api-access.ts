@@ -1,7 +1,7 @@
 import { API_SCOPES, type ApiScope } from './api-tokens';
 
 export type { ApiScope };
-export type AuthMethod = 'session' | 'api_token';
+export type AuthMethod = 'session' | 'api_token' | 'mobile_session';
 
 export type ApiAuthDecision = { ok: true } | { ok: false; status: number; error: string };
 
@@ -27,6 +27,11 @@ const BEARER_ROUTES: RouteRule[] = [
 		scopes: ['mail:read']
 	},
 	{
+		method: 'GET',
+		match: (pathname) => pathname === '/api/mail/sync',
+		scopes: ['mail:read']
+	},
+	{
 		method: 'POST',
 		match: (pathname) => pathname === '/api/mail',
 		scopes: ['mail:send']
@@ -44,6 +49,11 @@ const BEARER_ROUTES: RouteRule[] = [
 	{
 		method: 'GET',
 		match: (pathname) => /^\/api\/mail\/[^/]+$/.test(pathname),
+		scopes: ['mail:read']
+	},
+	{
+		method: 'GET',
+		match: (pathname) => /^\/api\/drafts\/[^/]+$/.test(pathname),
 		scopes: ['mail:read']
 	},
 	{
@@ -123,12 +133,41 @@ const BEARER_ROUTES: RouteRule[] = [
 	}
 ];
 
+const MOBILE_SESSION_ROUTES: Array<Pick<RouteRule, 'method' | 'match'>> = [
+	{ method: 'GET', match: (pathname) => pathname === '/api/auth/me' },
+	{ method: 'DELETE', match: (pathname) => pathname === '/api/auth/session' },
+	{ method: 'GET', match: (pathname) => pathname === '/api/mail' },
+	{ method: 'GET', match: (pathname) => pathname === '/api/mail/sync' },
+	{ method: 'POST', match: (pathname) => pathname === '/api/mail' },
+	{ method: 'POST', match: (pathname) => pathname === '/api/mail/actions' },
+	{
+		method: 'GET',
+		match: (pathname) => /^\/api\/mail\/[^/]+\/attachments\/[^/]+$/.test(pathname)
+	},
+	{ method: 'GET', match: (pathname) => /^\/api\/mail\/[^/]+$/.test(pathname) },
+	{ method: 'GET', match: (pathname) => /^\/api\/drafts\/[^/]+$/.test(pathname) },
+	{ method: 'POST', match: (pathname) => /^\/api\/mail\/[^/]+$/.test(pathname) },
+	{ method: 'PATCH', match: (pathname) => /^\/api\/mail\/[^/]+$/.test(pathname) },
+	{ method: 'DELETE', match: (pathname) => /^\/api\/mail\/[^/]+$/.test(pathname) },
+	{ method: 'GET', match: (pathname) => pathname === '/api/addresses' },
+	{ method: 'GET', match: (pathname) => pathname === '/api/devices' },
+	{ method: 'DELETE', match: (pathname) => /^\/api\/devices\/[^/]+$/.test(pathname) },
+	{ method: 'GET', match: (pathname) => pathname === '/api/settings/signature' },
+	{ method: 'PATCH', match: (pathname) => pathname === '/api/settings/signature' }
+];
+
+export function canAccessDuringFirstLogin(pathname: string, method: string): boolean {
+	return method.toUpperCase() === 'POST' && pathname === '/api/auth/complete-setup';
+}
+
 /** Bulk mailbox actions. Per-action scopes are enforced in `authorizeMailAction`. */
 export const MAIL_ACTIONS = [
 	'read',
 	'unread',
 	'star',
 	'unstar',
+	'archive',
+	'unarchive',
 	'trash',
 	'restore',
 	'delete',
@@ -160,7 +199,7 @@ export function authorizeMailAction(input: {
 	authMethod: AuthMethod;
 	scopes: readonly ApiScope[];
 }): ApiAuthDecision {
-	if (input.authMethod === 'session') {
+	if (input.authMethod === 'session' || input.authMethod === 'mobile_session') {
 		return { ok: true };
 	}
 
@@ -169,6 +208,8 @@ export function authorizeMailAction(input: {
 		case 'unread':
 		case 'star':
 		case 'unstar':
+		case 'archive':
+		case 'unarchive':
 			if (!input.scopes.includes('mail:read')) {
 				return { ok: false, status: 403, error: 'This API key needs mail:read.' };
 			}
@@ -206,6 +247,16 @@ export function authorizeApiRequest(input: {
 }): ApiAuthDecision {
 	if (input.authMethod === 'session') {
 		return { ok: true };
+	}
+
+	if (input.authMethod === 'mobile_session') {
+		const method = input.method.toUpperCase();
+		const allowed = MOBILE_SESSION_ROUTES.some(
+			(route) => route.method === method && route.match(input.pathname)
+		);
+		return allowed
+			? { ok: true }
+			: { ok: false, status: 403, error: 'This mobile session cannot access that endpoint.' };
 	}
 
 	if (isPrefix(input.pathname, '/api/apikeys')) {

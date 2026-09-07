@@ -1,8 +1,8 @@
 {
 	"id": "/",
-	"name": "Mail",
-	"short_name": "Mail",
-	"description": "Your mail.",
+	"name": "Quickinbox",
+	"short_name": "Quickinbox",
+	"description": "Your inbox.",
 	"start_url": "/inbox",
 	"scope": "/",
 	"display": "standalone",
@@ -40,7 +40,7 @@
 			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
 		},
 		{
-			"name": "New message",
+			"name": "Compose",
 			"short_name": "Compose",
 			"url": "/compose",
 			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]

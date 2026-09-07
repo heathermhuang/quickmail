@@ -28,16 +28,23 @@ export type ApiTokenAuth = {
 	scopes: ApiScope[];
 };
 
-const TOKEN_PREFIX = 'qm_live_';
+/** New keys use `qi_live_`. Existing `qm_live_` keys from before the rename still authenticate. */
+const TOKEN_PREFIX = 'qi_live_';
+const LEGACY_TOKEN_PREFIX = 'qm_live_';
+const TOKEN_PREFIXES = [TOKEN_PREFIX, LEGACY_TOKEN_PREFIX] as const;
 const MAX_TOKEN_LENGTH = 256;
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000;
 
+function tokenPrefix(token: string): string | null {
+	for (const prefix of TOKEN_PREFIXES) {
+		if (token.startsWith(prefix)) return prefix;
+	}
+	return null;
+}
+
 function isPlausibleApiToken(token: string): boolean {
-	return (
-		token.startsWith(TOKEN_PREFIX) &&
-		token.length > TOKEN_PREFIX.length &&
-		token.length <= MAX_TOKEN_LENGTH
-	);
+	const prefix = tokenPrefix(token);
+	return Boolean(prefix && token.length > prefix.length && token.length <= MAX_TOKEN_LENGTH);
 }
 
 export function isApiScope(value: unknown): value is ApiScope {
@@ -68,15 +75,16 @@ function toBase64Url(bytes: Uint8Array): string {
 	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** `qm_live_<32 random bytes, base64url>` — recognizable and collision-resistant. */
+/** `qi_live_<32 random bytes, base64url>` — recognizable and collision-resistant. */
 function generateToken(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(32));
 	return `${TOKEN_PREFIX}${toBase64Url(bytes)}`;
 }
 
-/** Preview the random part, not the shared `qm_live_` prefix. */
+/** Preview the random part, not the shared `qi_live_` / `qm_live_` prefix. */
 export function previewFor(token: string): string {
-	const random = token.startsWith(TOKEN_PREFIX) ? token.slice(TOKEN_PREFIX.length) : token;
+	const prefix = tokenPrefix(token);
+	const random = prefix ? token.slice(prefix.length) : token;
 	if (random.length < 8) return random;
 	return `${random.slice(0, 4)}…${random.slice(-4)}`;
 }
@@ -162,6 +170,7 @@ type TokenUserRow = {
 	email: string;
 	name: string;
 	is_admin: number;
+	must_change_password: number;
 	created_at: string;
 	token_id: string;
 	scopes: string;
@@ -178,7 +187,7 @@ export async function getUserByApiToken(db: D1Database, token: string): Promise<
 	const hash = await hashToken(token);
 	const row = await db
 		.prepare(
-			`SELECT u.id, u.email, u.name, u.is_admin, u.created_at,
+			`SELECT u.id, u.email, u.name, u.is_admin, u.must_change_password, u.created_at,
 			        t.id AS token_id, t.scopes, t.last_used_at
 			 FROM api_tokens t
 			 JOIN users u ON u.id = t.user_id
@@ -188,6 +197,7 @@ export async function getUserByApiToken(db: D1Database, token: string): Promise<
 		.first<TokenUserRow>();
 
 	if (!row) return null;
+	if (row.must_change_password === 1) return null;
 
 	const lastUsed = row.last_used_at ? Date.parse(row.last_used_at) : 0;
 	if (!lastUsed || Date.now() - lastUsed >= LAST_USED_THROTTLE_MS) {
@@ -203,6 +213,7 @@ export async function getUserByApiToken(db: D1Database, token: string): Promise<
 			email: row.email,
 			name: row.name,
 			is_admin: row.is_admin === 1,
+			must_change_password: row.must_change_password === 1,
 			created_at: row.created_at
 		},
 		tokenId: row.token_id,
