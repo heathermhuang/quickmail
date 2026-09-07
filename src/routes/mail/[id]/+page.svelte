@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
 	import AttachmentPicker from '$lib/components/AttachmentPicker.svelte';
@@ -88,14 +88,22 @@
 
 	const collapsedCount = $derived(messages.filter((message) => !opened.has(message.id)).length);
 
+	// The server load marked this conversation read, but the layout that owns
+	// the sidebar counts does not rerun on a client-side navigation.
+	afterNavigate(() => {
+		void invalidate('app:counts');
+	});
+
 	/** Flags apply to the conversation, not to the message that opened it. */
 	async function patch(body: Record<string, boolean>): Promise<Response | undefined> {
 		if (!latest) return;
-		return fetch(`/api/mail/${latest.id}`, {
+		const response = await fetch(`/api/mail/${latest.id}`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(body)
 		});
+		await invalidate('app:counts');
+		return response;
 	}
 
 	async function toggleStar() {

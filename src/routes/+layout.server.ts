@@ -14,10 +14,13 @@ const EMPTY_COUNTS: MailboxCounts = {
 	trash: 0
 };
 
-export const load: LayoutServerLoad = async ({ locals, platform }) => {
+export const load: LayoutServerLoad = async ({ locals, platform, depends }) => {
 	const db = platform?.env.DB;
 
 	// The sidebar shows these on every page, so they load with the shell.
+	// SvelteKit only reruns this load when something invalidates it, so pages
+	// that change read state refresh the badges with invalidate('app:counts').
+	depends('app:counts');
 	const counts =
 		db && locals.user && !locals.user.must_change_password
 			? await getMailboxCounts(db, locals.user.id, locals.activeDomainId)
