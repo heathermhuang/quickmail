@@ -80,7 +80,7 @@ The legal-page design tokens in `legal-page.ts` are copied from
 
 ## `bun run test` runs an explicit file list
 
-The `test` script in `package.json` enumerates all 12 test files by path rather
+The `test` script in `package.json` enumerates every test file by path rather
 than globbing. **A new `*.test.ts` will silently never run until you add it to
 that list.** As of this writing the list matches `find src cli -name '*.test.ts'`
 exactly; check that they still agree if coverage looks suspiciously green.
@@ -98,7 +98,9 @@ works from a build**, never from `bun run dev` — use `bun run preview` or a
 deploy to exercise it. The script is idempotent (marker-guarded), so rerunning
 the build is safe.
 
-Deploy with `bun run deploy` (build + wrap + `wrangler deploy`).
+Deploy with `bun run deploy` (build + wrap + `wrangler d1 migrations apply DB
+--remote` + `wrangler deploy`). The migration step runs against the **live**
+database, so a deploy is never a read-only operation.
 
 ## Smaller gotchas
 
