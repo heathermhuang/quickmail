@@ -4,6 +4,7 @@ import {
 	type CloudflareInboundEnv,
 	type CloudflareInboundMessage
 } from './lib/server/cloudflare-inbound';
+import { allowCrossSiteOAuthPost } from './lib/server/oauth-csrf';
 // Renamed from `_worker.js` by `scripts/wrap-cloudflare-worker.mjs` after `vite build`.
 // @ts-expect-error file is created at build time
 import sveltekit from '../.svelte-kit/cloudflare/_sveltekit.js';
@@ -23,7 +24,7 @@ export default {
 		if (typeof svelteApp.fetch !== 'function') {
 			throw new Error('SvelteKit worker export is missing fetch');
 		}
-		return svelteApp.fetch(request, env, ctx);
+		return svelteApp.fetch(allowCrossSiteOAuthPost(request), env, ctx);
 	},
 
 	async email(message: CloudflareInboundMessage, env: Env, ctx: ExecutionContext) {
