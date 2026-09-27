@@ -17,15 +17,17 @@ import { parseEmailAddress, parseEmailAddresses } from './email-address';
 import { getEmailSignature } from './email-signature';
 import { stripHtml } from './html';
 import { insertEmail, listThreadMessages } from './mail-store';
-import { initialOutboundStatus, type EmailProvider } from './email-provider';
+import { initialOutboundStatus, ProviderError, type EmailProvider } from './email-provider';
 import {
 	claimSendAttempt,
 	completeSendAttempt,
 	failSendAttempt,
+	markSendUncertain,
+	recordProviderAccepted,
 	sha256Hex
 } from './send-attempts';
 import { claimDailySend, SendPolicyError, type ApiSendPolicy } from './send-policy';
-import { escapeHtml, parseRecipients, sendOutboundEmail } from './send-mail';
+import { escapeHtml, parseRecipients, sendOutboundEmail, validateSubject } from './send-mail';
 
 export type ComposeInput = {
 	fromAddressId?: string | null;
@@ -212,7 +214,19 @@ export async function assertReplyReviewed(
 }
 
 /** What the recipient would receive — a reused Idempotency-Key must match it. */
-function composeFingerprint(from: MailAddress, input: ComposeInput): Promise<string> {
+async function composeFingerprint(from: MailAddress, input: ComposeInput): Promise<string> {
+	// Each attachment is hashed on its own: joining up to 25 MB of base64 into
+	// one string, then encoding it, would hold several copies in memory at once.
+	const attachments: string[][] = [];
+	for (const attachment of input.attachments ?? []) {
+		attachments.push([
+			attachment.filename,
+			attachment.type,
+			attachment.disposition ?? '',
+			attachment.contentId ?? '',
+			await sha256Hex(attachment.content)
+		]);
+	}
 	return sha256Hex(
 		JSON.stringify({
 			from: from.address,
@@ -223,13 +237,20 @@ function composeFingerprint(from: MailAddress, input: ComposeInput): Promise<str
 			text: input.text?.trim() ?? '',
 			html: input.html?.trim() ?? '',
 			inReplyTo: input.inReplyTo ?? null,
-			attachments: (input.attachments ?? []).map((attachment) => [
-				attachment.filename,
-				attachment.type,
-				attachment.content
-			])
+			attachments
 		})
 	);
+}
+
+/**
+ * Whether the provider refused the message, so it certainly was not sent.
+ * Lost responses, timeouts and server errors are ambiguous: it may be out.
+ * Cloudflare binding errors that carry no code (`send_failed`) count as ambiguous.
+ */
+export function providerRefused(error: unknown): boolean {
+	if (!(error instanceof ProviderError)) return false;
+	if (error.code === 'E_RATE_LIMIT_EXCEEDED') return true;
+	return error.status >= 400 && error.status < 500 && error.code !== 'send_failed';
 }
 
 /** Send through the configured provider, then record it in the Sent folder. */
@@ -265,6 +286,13 @@ export async function sendAndStore(
 			403,
 			'Sending with API keys and MCP is turned off on this server'
 		);
+	}
+
+	// Checked before an attempt is claimed, so a typo never locks its key.
+	const subjectError = validateSubject(input.subject);
+	if (subjectError) throw new Error(subjectError);
+	if (parseRecipients(input.to).length === 0) {
+		throw new Error('At least one valid recipient is required');
 	}
 
 	const fingerprint = input.idempotencyKey ? await composeFingerprint(from, input) : '';
@@ -304,12 +332,16 @@ export async function sendAndStore(
 		}));
 	} catch (error) {
 		if (attempt) {
-			await failSendAttempt(env.DB, attempt.id, error).catch((failure) =>
+			const notSent = error instanceof SendPolicyError || providerRefused(error);
+			const record = notSent ? failSendAttempt : markSendUncertain;
+			await record(env.DB, attempt.id, error).catch((failure) =>
 				console.error('Failed to record the failed send attempt', attempt.id, failure)
 			);
 		}
 		throw error;
 	}
+
+	if (attempt) await recordProviderAccepted(env.DB, attempt.id, providerId);
 
 	const emailId = await insertEmail(env.DB, {
 		userId: user.id,
