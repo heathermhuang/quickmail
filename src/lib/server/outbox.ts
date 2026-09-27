@@ -1,5 +1,5 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
-import type { MailAddress, OutboundAttachmentInput, User } from '$lib/types';
+import type { EmailRow, MailAddress, OutboundAttachmentInput, User } from '$lib/types';
 import { appendEmailSignature, pickEmailSignature } from '$lib/email-signature';
 import { base64ByteLength, insertAttachments } from './attachments';
 import {
@@ -13,11 +13,18 @@ import {
 	getDomainByName,
 	listAddressesForUser
 } from './domains';
-import { parseEmailAddress } from './email-address';
+import { parseEmailAddress, parseEmailAddresses } from './email-address';
 import { getEmailSignature } from './email-signature';
 import { stripHtml } from './html';
-import { insertEmail } from './mail-store';
+import { insertEmail, listThreadMessages } from './mail-store';
 import { initialOutboundStatus, type EmailProvider } from './email-provider';
+import {
+	claimSendAttempt,
+	completeSendAttempt,
+	failSendAttempt,
+	sha256Hex
+} from './send-attempts';
+import { claimDailySend, SendPolicyError, type ApiSendPolicy } from './send-policy';
 import { escapeHtml, parseRecipients, sendOutboundEmail } from './send-mail';
 
 export type ComposeInput = {
@@ -38,6 +45,10 @@ export type ComposeInput = {
 	allowCombinedAttachments?: boolean;
 	/** Disable subject fallback for messages that intentionally start a thread. */
 	subjectMatch?: boolean;
+	/** Retries with the same key return the first result instead of sending again. */
+	idempotencyKey?: string | null;
+	/** Set when an API key or OAuth token is sending, never for a browser session. */
+	apiPolicy?: ApiSendPolicy;
 };
 
 export function assertTotalAttachmentBytes(totalBytes: number): void {
@@ -145,6 +156,82 @@ export async function resolveReplyFromAddress(
 	return getDefaultAddress(db, user.id);
 }
 
+/** Who a reply goes to: the sender, or — replying to our own message — its recipients. */
+export function replyTarget(message: Pick<EmailRow, 'direction' | 'from_addr' | 'to_addr'>): string[] {
+	return parseEmailAddresses(message.direction === 'inbound' ? message.from_addr : message.to_addr);
+}
+
+export type ReplyGuardErrorCode = 'conversation_advanced' | 'recipient_changed';
+
+export class ReplyGuardError extends Error {
+	readonly status = 409;
+
+	constructor(
+		readonly code: ReplyGuardErrorCode,
+		message: string
+	) {
+		super(message);
+		this.name = 'ReplyGuardError';
+	}
+}
+
+function sameAddresses(left: string[], right: string[]): boolean {
+	const normalize = (values: string[]) =>
+		[...new Set(values.map((value) => parseEmailAddress(value)).filter(Boolean))].sort();
+	const a = normalize(left);
+	const b = normalize(right);
+	return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+/**
+ * An agent replies from what it last read. Refuse when that is stale: a newer
+ * message arrived in the conversation, or the reply would reach someone other
+ * than the recipients it reviewed.
+ */
+export async function assertReplyReviewed(
+	db: D1Database,
+	userId: string,
+	original: EmailRow,
+	recipients: string[],
+	expectedRecipients: string[]
+): Promise<void> {
+	const messages = await listThreadMessages(db, userId, original);
+	const index = messages.findIndex((message) => message.id === original.id);
+	if (index >= 0 && messages.slice(index + 1).some((message) => message.direction === 'inbound')) {
+		throw new ReplyGuardError(
+			'conversation_advanced',
+			'A newer message arrived in this conversation. Read it again before replying.'
+		);
+	}
+	if (!sameAddresses(recipients, expectedRecipients)) {
+		throw new ReplyGuardError(
+			'recipient_changed',
+			`This reply would go to ${recipients.join(', ') || 'nobody'}, not the expected recipients. Read the conversation again before replying.`
+		);
+	}
+}
+
+/** What the recipient would receive — a reused Idempotency-Key must match it. */
+function composeFingerprint(from: MailAddress, input: ComposeInput): Promise<string> {
+	return sha256Hex(
+		JSON.stringify({
+			from: from.address,
+			to: parseRecipients(input.to),
+			cc: parseRecipients(input.cc),
+			bcc: parseRecipients(input.bcc),
+			subject: input.subject.trim(),
+			text: input.text?.trim() ?? '',
+			html: input.html?.trim() ?? '',
+			inReplyTo: input.inReplyTo ?? null,
+			attachments: (input.attachments ?? []).map((attachment) => [
+				attachment.filename,
+				attachment.type,
+				attachment.content
+			])
+		})
+	);
+}
+
 /** Send through the configured provider, then record it in the Sent folder. */
 export async function sendAndStore(
 	env: { DB: D1Database; ATTACHMENTS: R2Bucket },
@@ -172,19 +259,57 @@ export async function sendAndStore(
 	const attachments = input.attachments ?? [];
 	assertOutboundAttachments(attachments, input.allowCombinedAttachments);
 
-	const { providerId } = await sendOutboundEmail(provider, {
-		from,
-		senderName: from.label?.trim() || user.name,
-		to: input.to,
-		cc: input.cc ?? undefined,
-		bcc: input.bcc ?? undefined,
-		subject: input.subject,
-		text,
-		html: html ?? undefined,
-		inReplyTo: input.inReplyTo,
-		references: input.references,
-		attachments
-	});
+	if (input.apiPolicy && !input.apiPolicy.enabled) {
+		throw new SendPolicyError(
+			'api_sending_disabled',
+			403,
+			'Sending with API keys and MCP is turned off on this server'
+		);
+	}
+
+	const fingerprint = input.idempotencyKey ? await composeFingerprint(from, input) : '';
+	const attempt = input.idempotencyKey
+		? await claimSendAttempt(env.DB, user.id, input.idempotencyKey, fingerprint)
+		: null;
+	if (attempt?.kind === 'replay') {
+		return { emailId: attempt.emailId, providerId: attempt.providerId, from };
+	}
+
+	const dailyLimit = input.apiPolicy?.dailyLimit;
+	let providerId: string;
+	try {
+		// Counted after the replay check: a retry that sends nothing costs nothing.
+		if (dailyLimit && !(await claimDailySend(env.DB, user.id, dailyLimit))) {
+			throw new SendPolicyError(
+				'daily_send_limit',
+				429,
+				`This account has reached its limit of ${dailyLimit} API sends today (UTC). Try again tomorrow.`
+			);
+		}
+		({ providerId } = await sendOutboundEmail(provider, {
+			from,
+			senderName: from.label?.trim() || user.name,
+			to: input.to,
+			cc: input.cc ?? undefined,
+			bcc: input.bcc ?? undefined,
+			subject: input.subject,
+			text,
+			html: html ?? undefined,
+			inReplyTo: input.inReplyTo,
+			references: input.references,
+			attachments,
+			// Resend dedupes on this too, which covers a timeout that hid a send. The
+			// content is part of it: a failed send retried after an edit is new mail.
+			...(attempt ? { idempotencyKey: `${attempt.id}:${fingerprint}` } : {})
+		}));
+	} catch (error) {
+		if (attempt) {
+			await failSendAttempt(env.DB, attempt.id, error).catch((failure) =>
+				console.error('Failed to record the failed send attempt', attempt.id, failure)
+			);
+		}
+		throw error;
+	}
 
 	const emailId = await insertEmail(env.DB, {
 		userId: user.id,
@@ -213,6 +338,8 @@ export async function sendAndStore(
 			enforceCountLimit: !input.allowCombinedAttachments
 		});
 	}
+
+	if (attempt) await completeSendAttempt(env.DB, attempt.id, emailId, providerId);
 
 	return { emailId, providerId, from };
 }
