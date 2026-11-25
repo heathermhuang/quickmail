@@ -76,6 +76,13 @@ would collide with the app shell if these rendered through `+layout.svelte`.
 Consequence: **SvelteKit forbids `+page.*` and `+server.ts` on the same route**,
 so `/` cannot gain a `+page.svelte` without deleting the server handler.
 
+**Never mark a per-user response `public`.** adapter-cloudflare stores every
+`public` response in Cloudflare's edge cache (`caches.default`, keyed by URL
+only — cookies and `Vary` are ignored) and serves it before SvelteKit runs, so
+the hook never sees the session. The zone also rewrites browser TTL to 4h. `/`
+therefore sends `no-cache` (logged out) or `private, no-store` (signed in). A
+copy already in the edge cache survives deploys until its TTL runs out.
+
 The legal-page design tokens in `legal-page.ts` are copied from
 `src/routes/landing.html`. If that palette moves, move both.
 
