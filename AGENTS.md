@@ -66,7 +66,8 @@ and an open mailbox.
 `/`, `/privacy` and `/terms` are `+server.ts` handlers returning a hand-written
 HTML string:
 
-- `src/routes/+server.ts` → `landing.html?raw` (303s signed-in users to `/inbox`)
+- `src/routes/+server.ts` → `landing.html?raw` (signed-in users get the same page
+  with "Sign in" links swapped for "Open inbox")
 - `src/routes/privacy/+server.ts`, `src/routes/terms/+server.ts` →
   `renderLegalPage()` from `src/lib/server/legal-page.ts`
 
