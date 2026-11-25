@@ -27,7 +27,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 	return new Response(landing, {
 		headers: {
 			'content-type': 'text/html; charset=utf-8',
-			'cache-control': 'public, max-age=300',
+			// Revalidate every visit: a reused logged-out copy would keep showing
+			// "Sign in" to someone who has since signed in.
+			'cache-control': 'no-cache',
 			vary: 'cookie'
 		}
 	});

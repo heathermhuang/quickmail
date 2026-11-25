@@ -29,5 +29,8 @@ describe('GET /', () => {
 		assert.equal(signedIn.headers.get('cache-control'), 'private, no-store');
 		const loggedOut = await get(null);
 		assert.equal(loggedOut.headers.get('vary'), 'cookie');
+		// A browser must ask again before reusing it, or someone who signs in
+		// keeps seeing the copy with "Sign in" links.
+		assert.equal(loggedOut.headers.get('cache-control'), 'no-cache');
 	});
 });
