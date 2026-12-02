@@ -18,6 +18,18 @@ describe('isPublicPath', () => {
 		assert.equal(isPublicPath('/api/webhooks/inbound'), true);
 	});
 
+	test('discovery documents are reachable without a session', () => {
+		for (const p of [
+			'/sitemap.xml',
+			'/.well-known/api-catalog',
+			'/.well-known/ai-catalog.json',
+			'/.well-known/mcp/server-card.json',
+			'/.well-known/agent-skills/index.json'
+		]) {
+			assert.equal(isPublicPath(p), true, `${p} should be public`);
+		}
+	});
+
 	// The regression this file exists to prevent.
 	test('authenticated areas stay gated', () => {
 		const gated = [
@@ -65,7 +77,9 @@ describe('isPublicPath', () => {
 			'/setupwizard',
 			'/privacywatch',
 			'/termsheet',
-			'/api/authz'
+			'/api/authz',
+			'/.well-knownx/secret',
+			'/sitemap.xml.bak'
 		]) {
 			assert.equal(isPublicPath(p), false, `${p} must not match a public prefix`);
 		}

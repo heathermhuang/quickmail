@@ -110,7 +110,22 @@ Deploy with `bun run deploy` (build + wrap + `wrangler d1 migrations apply DB
 --remote` + `wrangler deploy`). The migration step runs against the **live**
 database, so a deploy is never a read-only operation.
 
+## Agent discovery documents
+
+`/sitemap.xml` and everything under `/.well-known/` are public (see
+`public-paths.ts`). The documents themselves — sitemap, RFC 9727 API catalog,
+MCP server card, agent-skills index and the ARD `ai-catalog.json` — are built
+in `src/lib/server/discovery.ts` from the request origin, with thin
+`+server.ts` routes. The landing page's markdown twin is
+`src/routes/landing.md`; a test fails if its `<h2>` headings drift from
+`landing.html`. `static/robots.txt` hardcodes the researcher.me sitemap URL,
+and Cloudflare's managed robots.txt prepends its own block to it.
+
 ## Smaller gotchas
+
+- `wrangler dev` maps the local host onto the `researcher.me` custom-domain
+  route, so the hook's https redirect fires and `localhost:8787` loops on a
+  308. Probe with `curl -H 'X-Forwarded-Proto: https' http://127.0.0.1:8787/…`.
 
 - Service-worker auto-registration is off in `svelte.config.js` (Vite's
   unbundled worker breaks in the browser). Registration happens at runtime in
