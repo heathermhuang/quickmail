@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, test } from 'node:test';
 import {
+	a2aAgentCard,
 	agentSkillsIndex,
 	aiCatalog,
 	apiCatalog,
+	authMarkdown,
 	mcpServerCard,
 	sitemapXml,
 	skillMarkdown
@@ -65,6 +67,30 @@ describe('discovery documents', () => {
 			assert.equal('url' in entry !== 'data' in entry, true, 'exactly one of url or data');
 			const queries = entry.representativeQueries as string[];
 			assert.ok(queries.length >= 2 && queries.length <= 5);
+		}
+	});
+
+	test('auth.md is a numbered walkthrough with every origin placeholder filled in', () => {
+		const md = authMarkdown(origin);
+		assert.ok(md.startsWith('# auth.md'));
+		assert.ok(!md.includes('{origin}'));
+		assert.ok(md.includes(`"resource": "${origin}/mcp"`));
+		for (const heading of ['Discover', 'Register', 'Exchange', 'Use the access_token', 'Errors', 'Revocation']) {
+			assert.ok(md.includes(`## `) && md.includes(heading), `${heading} section missing`);
+		}
+	});
+
+	test('the A2A agent card names the endpoint, OAuth scheme and at least one skill', () => {
+		const card = a2aAgentCard(origin);
+		assert.equal(card.protocolVersion, '0.3.0');
+		assert.equal(card.url, `${origin}/mcp`);
+		assert.match(card.version, /^\d+\.\d+\.\d+$/);
+		assert.equal(card.securitySchemes.oauth2.flows.authorizationCode.tokenUrl, `${origin}/oauth/token`);
+		assert.deepEqual(Object.keys(card.securitySchemes.oauth2.flows.authorizationCode.scopes), ['mail:read', 'mail:send']);
+		assert.ok(card.skills.length >= 1);
+		for (const skill of card.skills) {
+			assert.ok(skill.id && skill.name && skill.description);
+			assert.ok(skill.tags.length >= 1 && skill.examples.length >= 1);
 		}
 	});
 });

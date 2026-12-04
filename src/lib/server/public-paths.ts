@@ -23,7 +23,8 @@ export const PUBLIC_PREFIXES = [
 	// Machine-readable discovery documents for crawlers and AI agents. Nothing
 	// private lives under /.well-known: the OAuth metadata there is public too.
 	'/.well-known',
-	'/sitemap.xml'
+	'/sitemap.xml',
+	'/auth.md'
 ];
 
 /**

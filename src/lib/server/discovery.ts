@@ -1,4 +1,6 @@
 import { MCP_SERVER_INFO } from './mcp';
+import { OAUTH_SCOPES } from './oauth';
+import authWalkthrough from './auth.md?raw';
 import quickinboxMailSkill from './skills/quickinbox-mail/SKILL.md?raw';
 
 /**
@@ -91,6 +93,64 @@ export async function agentSkillsIndex(origin: string) {
 		}))
 	);
 	return { $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json', skills };
+}
+
+/** auth.md (workos.com/auth-md): the walkthrough with this origin filled in. */
+export function authMarkdown(origin: string): string {
+	return authWalkthrough.replaceAll('{origin}', origin);
+}
+
+/**
+ * A2A Agent Card. The agent is reached over MCP at `/mcp`; the card exists so
+ * A2A-aware clients can find the host, its skills and how to authenticate.
+ */
+export function a2aAgentCard(origin: string) {
+	const scopes = Object.fromEntries(
+		OAUTH_SCOPES.map((scope) => [scope, scope === 'mail:read' ? 'Read and search mail' : 'Send mail'])
+	);
+	return {
+		protocolVersion: '0.3.0',
+		name: 'Quickinbox mail agent',
+		description:
+			'Reads, searches and sends email for one authenticated mailbox owner on this host. Served over MCP (Streamable HTTP) at the url below.',
+		url: `${origin}/mcp`,
+		preferredTransport: 'JSONRPC',
+		version: MCP_SERVER_INFO.version,
+		provider: { organization: 'Magic Crystal Limited', url: origin },
+		documentationUrl: `${origin}/auth.md`,
+		capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
+		securitySchemes: {
+			oauth2: {
+				type: 'oauth2',
+				flows: {
+					authorizationCode: {
+						authorizationUrl: `${origin}/oauth/authorize`,
+						tokenUrl: `${origin}/oauth/token`,
+						scopes
+					}
+				}
+			}
+		},
+		security: [{ oauth2: ['mail:read'] }],
+		defaultInputModes: ['text/plain'],
+		defaultOutputModes: ['application/json', 'text/plain'],
+		skills: [
+			{
+				id: 'read-mail',
+				name: 'Read and search mail',
+				description: 'List conversations, search by participant, subject or body, and read a whole thread.',
+				tags: ['email', 'inbox', 'search'],
+				examples: ['Read the latest messages in my inbox', 'Find the thread about the study protocol']
+			},
+			{
+				id: 'send-mail',
+				name: 'Send mail',
+				description: 'Send a new message or reply from the owner\'s address. Needs the mail:send scope.',
+				tags: ['email', 'send'],
+				examples: ['Reply to the last message from the lab', 'Send a note to a colleague']
+			}
+		]
+	};
 }
 
 /** ARD (Agentic Resource Discovery) capability manifest. */
