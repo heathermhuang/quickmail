@@ -52,7 +52,9 @@ describe('GET /', () => {
 		assert.equal(res.status, 200);
 		assert.equal(res.headers.get('content-type'), 'text/markdown; charset=utf-8');
 		const md = await res.text();
-		assert.ok(md.startsWith('# Researcher.Me'));
+		// Front matter advertises site search (Search for Agents), then the document.
+		assert.ok(md.startsWith('---\nagent:\n'));
+		assert.ok(md.replace(/^---\n[\s\S]*?\n---\n\n/, '').startsWith('# Researcher.Me'));
 		assert.ok(md.includes('Three ways a phone gets managed'));
 	});
 
