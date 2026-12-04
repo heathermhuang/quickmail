@@ -101,37 +101,40 @@ export function authMarkdown(origin: string): string {
 }
 
 /**
- * A2A Agent Card. The agent is reached over MCP at `/mcp`; the card exists so
- * A2A-aware clients can find the host, its skills and how to authenticate.
+ * A2A Agent Card (protocol 1.0). The agent is reached over MCP at `/mcp`; the
+ * card exists so A2A-aware clients can find the host, its skills and how to
+ * authenticate.
  */
 export function a2aAgentCard(origin: string) {
 	const scopes = Object.fromEntries(
 		OAUTH_SCOPES.map((scope) => [scope, scope === 'mail:read' ? 'Read and search mail' : 'Send mail'])
 	);
 	return {
-		protocolVersion: '0.3.0',
 		name: 'Quickinbox mail agent',
 		description:
-			'Reads, searches and sends email for one authenticated mailbox owner on this host. Served over MCP (Streamable HTTP) at the url below.',
-		url: `${origin}/mcp`,
-		preferredTransport: 'JSONRPC',
-		version: MCP_SERVER_INFO.version,
+			'Reads, searches and sends email for one authenticated mailbox owner on this host. Served over MCP (Streamable HTTP, JSON-RPC) at the interface below.',
+		supportedInterfaces: [{ url: `${origin}/mcp`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }],
 		provider: { organization: 'Magic Crystal Limited', url: origin },
+		version: MCP_SERVER_INFO.version,
 		documentationUrl: `${origin}/auth.md`,
-		capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
+		capabilities: { streaming: false, pushNotifications: false },
 		securitySchemes: {
 			oauth2: {
-				type: 'oauth2',
-				flows: {
-					authorizationCode: {
-						authorizationUrl: `${origin}/oauth/authorize`,
-						tokenUrl: `${origin}/oauth/token`,
-						scopes
-					}
+				oauth2SecurityScheme: {
+					description: 'OAuth 2.1 authorization code with PKCE; see /auth.md.',
+					flows: {
+						authorizationCode: {
+							authorizationUrl: `${origin}/oauth/authorize`,
+							tokenUrl: `${origin}/oauth/token`,
+							scopes,
+							pkceRequired: true
+						}
+					},
+					oauth2MetadataUrl: `${origin}/.well-known/oauth-authorization-server`
 				}
 			}
 		},
-		security: [{ oauth2: ['mail:read'] }],
+		securityRequirements: [{ schemes: { oauth2: { list: ['mail:read'] } } }],
 		defaultInputModes: ['text/plain'],
 		defaultOutputModes: ['application/json', 'text/plain'],
 		skills: [
@@ -145,7 +148,7 @@ export function a2aAgentCard(origin: string) {
 			{
 				id: 'send-mail',
 				name: 'Send mail',
-				description: 'Send a new message or reply from the owner\'s address. Needs the mail:send scope.',
+				description: "Send a new message or reply from the owner's address. Needs the mail:send scope.",
 				tags: ['email', 'send'],
 				examples: ['Reply to the last message from the lab', 'Send a note to a colleague']
 			}

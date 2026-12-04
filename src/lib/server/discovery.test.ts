@@ -80,13 +80,18 @@ describe('discovery documents', () => {
 		}
 	});
 
-	test('the A2A agent card names the endpoint, OAuth scheme and at least one skill', () => {
+	test('the A2A agent card names its interface, OAuth scheme and at least one skill', () => {
 		const card = a2aAgentCard(origin);
-		assert.equal(card.protocolVersion, '0.3.0');
-		assert.equal(card.url, `${origin}/mcp`);
+		assert.ok(card.name && card.description);
+		assert.deepEqual(card.supportedInterfaces, [
+			{ url: `${origin}/mcp`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }
+		]);
 		assert.match(card.version, /^\d+\.\d+\.\d+$/);
-		assert.equal(card.securitySchemes.oauth2.flows.authorizationCode.tokenUrl, `${origin}/oauth/token`);
-		assert.deepEqual(Object.keys(card.securitySchemes.oauth2.flows.authorizationCode.scopes), ['mail:read', 'mail:send']);
+		const flow = card.securitySchemes.oauth2.oauth2SecurityScheme.flows.authorizationCode;
+		assert.equal(flow.tokenUrl, `${origin}/oauth/token`);
+		assert.deepEqual(Object.keys(flow.scopes), ['mail:read', 'mail:send']);
+		assert.deepEqual(card.securityRequirements, [{ schemes: { oauth2: { list: ['mail:read'] } } }]);
+		assert.ok(card.defaultInputModes.length && card.defaultOutputModes.length);
 		assert.ok(card.skills.length >= 1);
 		for (const skill of card.skills) {
 			assert.ok(skill.id && skill.name && skill.description);

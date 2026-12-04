@@ -356,6 +356,7 @@ describe('discovery', () => {
 		assert.equal(as.revocation_endpoint, `${origin}/oauth/revoke`);
 		assert.deepEqual(as.code_challenge_methods_supported, ['S256']);
 		assert.deepEqual(as.token_endpoint_auth_methods_supported, ['none']);
+		assert.deepEqual(as.agent_auth, { skill: `${origin}/auth.md`, identity_types_supported: [] });
 		assert.equal(
 			'client_id_metadata_document_supported' in as,
 			false,
