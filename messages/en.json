@@ -680,5 +680,22 @@
 		"instructionsHint": "Used for every draft, whichever model writes it: who you are, your tone, what never to promise.",
 		"instructionsPlaceholder": "e.g. I run research partnerships at a university lab. Keep replies short and warm. Never commit to dates or prices.",
 		"instructionsSaved": "Instructions saved."
+	},
+	"agentClaim": {
+		"title": "Connect an AI agent",
+		"subtitle": "An AI agent asked to connect to the mailbox for {email}. Enter the code the agent showed you and choose what it may do. Only approve an agent you are using right now.",
+		"codeLabel": "Code from the agent",
+		"scopesLabel": "Allow it to",
+		"noScope": "Choose at least one permission.",
+		"wrongCode": "That code does not match. Check the code the agent showed you.",
+		"allow": "Connect agent",
+		"deny": "Decline",
+		"wrongAccount": "This request is for {email}, but you are signed in as {current}. Sign in as {email} to continue.",
+		"approvedTitle": "Agent connected",
+		"approvedHint": "Go back to the agent; it will pick up access within a few seconds. You can disconnect it at any time.",
+		"declinedTitle": "Request declined",
+		"declinedHint": "The agent was not given access to your mailbox.",
+		"goneTitle": "This link is no longer valid",
+		"goneHint": "It expired, was replaced by a newer request, or too many wrong codes were entered. Ask the agent to start again."
 	}
 }

@@ -680,5 +680,22 @@
 		"instructionsHint": "Appliquées à chaque brouillon, quel que soit le modèle : qui vous êtes, votre ton, ce qu’il ne faut jamais promettre.",
 		"instructionsPlaceholder": "p. ex. Je gère les partenariats de recherche. Réponses courtes et chaleureuses. Ne jamais s’engager sur des dates ou des prix.",
 		"instructionsSaved": "Consignes enregistrées."
+	},
+	"agentClaim": {
+		"title": "Connecter un agent IA",
+		"subtitle": "Un agent IA demande à se connecter à la boîte de {email}. Saisissez le code que l’agent vous a montré et choisissez ce qu’il peut faire. N’approuvez qu’un agent que vous utilisez en ce moment.",
+		"codeLabel": "Code fourni par l’agent",
+		"scopesLabel": "L’autoriser à",
+		"noScope": "Choisissez au moins une autorisation.",
+		"wrongCode": "Ce code ne correspond pas. Vérifiez le code affiché par l’agent.",
+		"allow": "Connecter l’agent",
+		"deny": "Refuser",
+		"wrongAccount": "Cette demande concerne {email}, mais vous êtes connecté en tant que {current}. Connectez-vous en tant que {email} pour continuer.",
+		"approvedTitle": "Agent connecté",
+		"approvedHint": "Revenez à l’agent : il obtiendra l’accès dans quelques secondes. Vous pouvez le déconnecter à tout moment.",
+		"declinedTitle": "Demande refusée",
+		"declinedHint": "L’agent n’a reçu aucun accès à votre boîte.",
+		"goneTitle": "Ce lien n’est plus valide",
+		"goneHint": "Il a expiré, a été remplacé par une demande plus récente, ou trop de codes erronés ont été saisis. Demandez à l’agent de recommencer."
 	}
 }

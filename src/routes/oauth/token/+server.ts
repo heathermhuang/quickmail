@@ -1,4 +1,11 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
+import {
+	agentSecret,
+	CLAIM_GRANT,
+	exchangeAssertion,
+	JWT_BEARER_GRANT,
+	redeemClaim
+} from '$lib/server/agent-identity';
 import { checkRateLimit } from '$lib/server/auth';
 import {
 	consumeAuthorizationCode,
@@ -29,7 +36,11 @@ async function readParams(request: Request): Promise<Record<string, string>> {
 	return out;
 }
 
-/** RFC 6749 §4.1.3 + §6, with PKCE (RFC 7636) mandatory. */
+/**
+ * RFC 6749 §4.1.3 + §6, with PKCE (RFC 7636) mandatory, plus the two auth.md
+ * agent grants: the claim poll and the JWT-bearer exchange of a claimed
+ * identity assertion (see agent-identity.ts).
+ */
 export const POST: RequestHandler = async ({ request, platform, url, getClientAddress }) => {
 	const db = platform?.env.DB;
 	if (!db) return json({ error: 'server_error', error_description: 'Database unavailable' }, { status: 503 });
@@ -41,6 +52,19 @@ export const POST: RequestHandler = async ({ request, platform, url, getClientAd
 
 	const params = await readParams(request);
 	try {
+		if (params.grant_type === CLAIM_GRANT || params.grant_type === JWT_BEARER_GRANT) {
+			const secret = agentSecret(platform?.env);
+			if (!secret) throw new OAuthError('unsupported_grant_type', 'Agent identities are not enabled on this server');
+			if (params.grant_type === CLAIM_GRANT) {
+				if (!params.claim_token) throw new OAuthError('invalid_request', 'claim_token is required');
+				return json(await redeemClaim(db, url.origin, secret, params.claim_token), { headers: NO_STORE });
+			}
+			if (!params.assertion) throw new OAuthError('invalid_request', 'assertion is required');
+			return json(await exchangeAssertion(db, url.origin, secret, params.assertion, params.scope), {
+				headers: NO_STORE
+			});
+		}
+
 		const clientId = params.client_id?.trim();
 		if (!clientId) throw new OAuthError('invalid_client', 'client_id is required', 401);
 
@@ -86,7 +110,7 @@ export const POST: RequestHandler = async ({ request, platform, url, getClientAd
 			default:
 				throw new OAuthError(
 					'unsupported_grant_type',
-					'grant_type must be authorization_code or refresh_token'
+					`grant_type must be authorization_code, refresh_token, ${JWT_BEARER_GRANT} or ${CLAIM_GRANT}`
 				);
 		}
 	} catch (error) {

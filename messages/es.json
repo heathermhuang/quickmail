@@ -680,5 +680,22 @@
 		"instructionsHint": "Se aplican a cada borrador, sea cual sea el modelo: quién eres, tu tono y qué no prometer nunca.",
 		"instructionsPlaceholder": "p. ej. Gestiono colaboraciones de investigación. Respuestas breves y cordiales. Nunca comprometer fechas ni precios.",
 		"instructionsSaved": "Instrucciones guardadas."
+	},
+	"agentClaim": {
+		"title": "Conectar un agente de IA",
+		"subtitle": "Un agente de IA pidió conectarse al buzón de {email}. Introduce el código que te mostró el agente y elige qué puede hacer. Aprueba solo un agente que estés usando ahora.",
+		"codeLabel": "Código del agente",
+		"scopesLabel": "Permitirle",
+		"noScope": "Elige al menos un permiso.",
+		"wrongCode": "Ese código no coincide. Revisa el código que te mostró el agente.",
+		"allow": "Conectar agente",
+		"deny": "Rechazar",
+		"wrongAccount": "Esta solicitud es para {email}, pero iniciaste sesión como {current}. Inicia sesión como {email} para continuar.",
+		"approvedTitle": "Agente conectado",
+		"approvedHint": "Vuelve al agente; obtendrá acceso en unos segundos. Puedes desconectarlo en cualquier momento.",
+		"declinedTitle": "Solicitud rechazada",
+		"declinedHint": "El agente no recibió acceso a tu buzón.",
+		"goneTitle": "Este enlace ya no es válido",
+		"goneHint": "Caducó, fue reemplazado por una solicitud más reciente o se introdujeron demasiados códigos incorrectos. Pide al agente que empiece de nuevo."
 	}
 }
