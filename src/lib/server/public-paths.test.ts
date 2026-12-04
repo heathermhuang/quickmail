@@ -24,7 +24,9 @@ describe('isPublicPath', () => {
 			'/.well-known/api-catalog',
 			'/.well-known/ai-catalog.json',
 			'/.well-known/mcp/server-card.json',
-			'/.well-known/agent-skills/index.json'
+			'/.well-known/agent-skills/index.json',
+			'/.well-known/agent-card.json',
+			'/auth.md'
 		]) {
 			assert.equal(isPublicPath(p), true, `${p} should be public`);
 		}
