@@ -1,8 +1,8 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { protectedResourceMetadata } from '$lib/server/oauth';
+import { siteResourceMetadata } from '$lib/server/oauth';
 
-/** RFC 9728 — root document; `/mcp` is the only protected resource. */
+/** RFC 9728 root document for the site origin; `/mcp` has its own at `/mcp`. */
 export const GET: RequestHandler = ({ url }) =>
-	json(protectedResourceMetadata(url.origin), {
+	json(siteResourceMetadata(url.origin), {
 		headers: { 'Cache-Control': 'public, max-age=3600' }
 	});

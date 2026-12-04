@@ -156,6 +156,31 @@ export function a2aAgentCard(origin: string) {
 	};
 }
 
+/**
+ * Personal Agent Protocol 1.0 discovery document (personalagentprotocol.org).
+ * Poppy sign-in needs client assertions from a client metadata URL, which the
+ * OAuth server does not take, so `auth.disabled` keeps Personal Agents from
+ * starting it. The MCP server keeps its own OAuth sign-in (spec section 7).
+ */
+export function poppyManifest(origin: string) {
+	return {
+		protocol_version: '1.0',
+		organization: {
+			name: 'Researcher.Me',
+			domain: new URL(origin).host,
+			logo_uri: `${origin}/icons/icon-512.png`
+		},
+		auth: { disabled: true },
+		apis: [
+			{
+				type: 'mcp',
+				url: `${origin}/mcp`,
+				description: "Read, search and send mail in the user's mailbox. Needs the mailbox owner's OAuth sign-in"
+			}
+		]
+	};
+}
+
 /** ARD (Agentic Resource Discovery) capability manifest. */
 export function aiCatalog(origin: string) {
 	const host = new URL(origin).hostname;
