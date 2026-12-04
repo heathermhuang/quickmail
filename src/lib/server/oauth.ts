@@ -60,6 +60,8 @@ export function authorizationServerMetadata(origin: string) {
 		token_endpoint: `${origin}/oauth/token`,
 		registration_endpoint: `${origin}/oauth/register`,
 		revocation_endpoint: `${origin}/oauth/revoke`,
+		// RFC 9728 §4: the resources this issuer serves. Poppy checks the site origin is listed.
+		protected_resources: [origin, mcpResourceUri(origin)],
 		scopes_supported: [...OAUTH_SCOPES],
 		response_types_supported: ['code'],
 		response_modes_supported: ['query'],
@@ -95,6 +97,14 @@ export function protectedResourceMetadata(origin: string) {
 		resource_name: 'Quickinbox MCP',
 		resource_documentation: `${origin}/settings/connections`
 	};
+}
+
+/**
+ * RFC 9728 §3.3: the document at the root well-known path must name the
+ * origin itself as its resource. It names the site's issuer for Poppy (3.2).
+ */
+export function siteResourceMetadata(origin: string) {
+	return { ...protectedResourceMetadata(origin), resource: origin, resource_name: 'Researcher.Me' };
 }
 
 // ---- Scopes -----------------------------------------------------------------

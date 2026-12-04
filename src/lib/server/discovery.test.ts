@@ -8,6 +8,7 @@ import {
 	apiCatalog,
 	authMarkdown,
 	mcpServerCard,
+	poppyManifest,
 	sitemapXml,
 	skillMarkdown
 } from './discovery';
@@ -97,5 +98,18 @@ describe('discovery documents', () => {
 			assert.ok(skill.id && skill.name && skill.description);
 			assert.ok(skill.tags.length >= 1 && skill.examples.length >= 1);
 		}
+	});
+
+	test('the Poppy manifest speaks for this host, lists the MCP server and turns Poppy sign-in off', () => {
+		const doc = poppyManifest(origin);
+		assert.equal(doc.protocol_version, '1.0');
+		assert.equal(doc.organization.domain, 'researcher.me');
+		assert.ok(doc.organization.logo_uri.startsWith('https://'));
+		assert.equal(doc.auth.disabled, true);
+		assert.deepEqual(
+			doc.apis.map(({ type, url }) => ({ type, url })),
+			[{ type: 'mcp', url: `${origin}/mcp` }]
+		);
+		assert.equal(poppyManifest('https://localhost:8443').organization.domain, 'localhost:8443');
 	});
 });

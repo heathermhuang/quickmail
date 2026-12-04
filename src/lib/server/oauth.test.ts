@@ -13,6 +13,7 @@ import {
 	OAuthError,
 	parseClientMetadata,
 	protectedResourceMetadata,
+	siteResourceMetadata,
 	redirectUriMatches,
 	registrationResponse,
 	verifyPkce
@@ -374,6 +375,12 @@ describe('discovery', () => {
 		const prm = protectedResourceMetadata(origin);
 		assert.equal(prm.resource, `${origin}/mcp`);
 		assert.deepEqual(prm.authorization_servers, [origin]);
+
+		// RFC 9728 §3.3: the root document names the origin; the issuer lists both resources.
+		const site = siteResourceMetadata(origin);
+		assert.equal(site.resource, origin);
+		assert.deepEqual(site.authorization_servers, [origin]);
+		assert.deepEqual(as.protected_resources, [origin, `${origin}/mcp`]);
 	});
 
 	test('bearer challenge carries resource_metadata and escapes quotes', () => {
