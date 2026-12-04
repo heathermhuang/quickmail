@@ -14,6 +14,7 @@ import {
 	type OAuthScope
 } from '$lib/server/oauth';
 import { loginHref } from '$lib/next-url';
+import { signedFetch } from '$lib/server/web-bot-auth';
 
 /**
  * The consent screen. GET validates the request and renders it; POST records
@@ -151,7 +152,7 @@ export const load: PageServerLoad = async ({ url, locals, platform, fetch, setHe
 
 	let request: AuthorizeRequest;
 	try {
-		request = await parseAuthorizeRequest(db, url.origin, url.searchParams, fetch);
+		request = await parseAuthorizeRequest(db, url.origin, url.searchParams, signedFetch(fetch, platform?.env, url.origin));
 	} catch (error) {
 		return { invalid: handleAuthorizeError(url.origin, error), request: null };
 	}
@@ -191,7 +192,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		let parsed: AuthorizeRequest;
 		try {
-			parsed = await parseAuthorizeRequest(db, url.origin, form, fetch);
+			parsed = await parseAuthorizeRequest(db, url.origin, form, signedFetch(fetch, platform?.env, url.origin));
 		} catch (error) {
 			return fail(400, { invalid: handleAuthorizeError(url.origin, error) });
 		}
