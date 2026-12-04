@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Researcher.Me — Device Management for Market Research</title>
 <meta name="description" content="Research-grade device management. Enrol, configure, secure and retire every Android and Apple device your studies run on, from field staff to panel participants.">
+<link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<link rel="alternate" type="text/markdown" href="/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
@@ -319,6 +321,60 @@ footer .spacer{margin-left:auto}
     <a href="/login">Sign in</a>
   </div>
 </footer>
+
+<script>
+// WebMCP: expose this page's content and the host's agent entry points as
+// tools for browser agents. No-op where the API is absent.
+(function () {
+  var mc = document.modelContext || navigator.modelContext;
+  if (!mc || typeof mc.registerTool !== 'function') return;
+  var sections = { overview: '.hero', modes: '#modes', privacy: '#privacy', console: '#console' };
+  function textOf(selector) {
+    var el = document.querySelector(selector);
+    return el ? el.innerText.replace(/\n{3,}/g, '\n\n').trim() : '';
+  }
+  function reply(text) { return { content: [{ type: 'text', text: text }] }; }
+  mc.registerTool({
+    name: 'describe_researcher_me',
+    description: 'Return the text of this page: what Researcher.Me does (device management for market research), its three device modes, the privacy boundary on personal phones, and the console features.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        section: { type: 'string', enum: Object.keys(sections), description: 'One section to return. Omit for the whole page.' }
+      }
+    },
+    execute: function (input) {
+      var key = input && input.section;
+      if (key && sections[key]) return reply(textOf(sections[key]));
+      return reply(Object.keys(sections).map(function (k) { return textOf(sections[k]); }).join('\n\n'));
+    }
+  });
+  mc.registerTool({
+    name: 'get_agent_endpoints',
+    description: 'Machine-readable entry points on this host: the MCP server, API catalog, capability manifest, agent skills index and sitemap.',
+    inputSchema: { type: 'object', properties: {} },
+    execute: function () {
+      var o = location.origin;
+      return reply(JSON.stringify({
+        mcp: o + '/mcp',
+        oauthProtectedResource: o + '/.well-known/oauth-protected-resource/mcp',
+        apiCatalog: o + '/.well-known/api-catalog',
+        aiCatalog: o + '/.well-known/ai-catalog.json',
+        agentSkills: o + '/.well-known/agent-skills/index.json',
+        sitemap: o + '/sitemap.xml'
+      }));
+    }
+  });
+  mc.registerTool({
+    name: 'request_access',
+    description: 'How to request early access to Researcher.Me. Returns the contact address and subject line; it does not send anything.',
+    inputSchema: { type: 'object', properties: {} },
+    execute: function () {
+      return reply('Email support@researcher.me with the subject "Researcher.Me access request". Say how many devices you run and how you enrol them today.');
+    }
+  });
+})();
+</script>
 
 </body>
 </html>
