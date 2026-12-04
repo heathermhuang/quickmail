@@ -1,3 +1,10 @@
+---
+agent:
+  instructions: "Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown. It searches public pages only, never mailboxes."
+  endpoint: "https://researcher.me/.well-known/search?q={query}"
+  method: "GET"
+---
+
 # Researcher.Me — Device Management for Market Research
 
 Research-grade device management. Enrol, configure, secure and retire every
@@ -79,6 +86,7 @@ today: support@researcher.me.
 - API catalog: https://researcher.me/.well-known/api-catalog
 - Capability manifest: https://researcher.me/.well-known/ai-catalog.json
 - Agent skills: https://researcher.me/.well-known/agent-skills/index.json
+- Site search: https://researcher.me/.well-known/search?q={query}
 - Sitemap: https://researcher.me/sitemap.xml
 
 ---
