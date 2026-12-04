@@ -63,20 +63,25 @@ export function authorizationServerMetadata(origin: string) {
 		scopes_supported: [...OAUTH_SCOPES],
 		response_types_supported: ['code'],
 		response_modes_supported: ['query'],
-		grant_types_supported: ['authorization_code', 'refresh_token'],
+		grant_types_supported: [
+			'authorization_code',
+			'refresh_token',
+			'urn:ietf:params:oauth:grant-type:jwt-bearer',
+			'urn:workos:agent-auth:grant-type:claim'
+		],
 		token_endpoint_auth_methods_supported: ['none'],
 		revocation_endpoint_auth_methods_supported: ['none'],
 		code_challenge_methods_supported: ['S256'],
 		authorization_response_iss_parameter_supported: true,
 		service_documentation: `${origin}/settings/connections`,
-		// auth.md (workos.com/auth-md): point agents at the walkthrough and at
-		// RFC 7591 client registration. The agent-identity and claim endpoints
-		// that protocol also defines do not exist here, so no identity type is
-		// advertised.
+		// auth.md (workos.com/auth-md). Only anonymous identities, claimed by the
+		// mailbox owner, are supported: see agent-identity.ts.
 		agent_auth: {
 			skill: `${origin}/auth.md`,
 			register_uri: `${origin}/oauth/register`,
-			identity_types_supported: []
+			identity_endpoint: `${origin}/agent/identity`,
+			claim_endpoint: `${origin}/agent/identity/claim`,
+			identity_types_supported: ['anonymous']
 		}
 	};
 }
@@ -853,6 +858,7 @@ export async function listConnectedApps(db: D1Database, userId: string): Promise
 }
 
 function clientNameFromId(clientId: string): string {
+	if (clientId.startsWith('reg_')) return 'AI agent';
 	try {
 		return new URL(clientId).hostname;
 	} catch {
@@ -860,12 +866,21 @@ function clientNameFromId(clientId: string): string {
 	}
 }
 
-/** Disconnect an app: every live token this user issued to the client. */
+/**
+ * Disconnect an app: every live token this user issued to the client. For an
+ * auth.md agent (client_id = its identity id) the identity is revoked too, so
+ * its identity assertion cannot mint new tokens.
+ */
 export async function revokeClientForUser(db: D1Database, userId: string, clientId: string): Promise<number> {
-	const result = await db
-		.prepare('UPDATE oauth_grants SET revoked_at = ? WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL')
-		.bind(new Date().toISOString(), userId, clientId)
-		.run();
+	const now = new Date().toISOString();
+	const [result] = await db.batch([
+		db
+			.prepare('UPDATE oauth_grants SET revoked_at = ? WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL')
+			.bind(now, userId, clientId),
+		db
+			.prepare('UPDATE agent_identities SET revoked_at = ? WHERE user_id = ? AND id = ? AND revoked_at IS NULL')
+			.bind(now, userId, clientId)
+	]);
 	return result.meta.changes ?? 0;
 }
 

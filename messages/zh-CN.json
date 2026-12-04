@@ -680,5 +680,22 @@
 		"instructionsHint": "无论使用哪个模型，每份草稿都会遵循：你是谁、你的语气、绝不能承诺的事项。",
 		"instructionsPlaceholder": "例如：我负责研究合作。回复简短友好。绝不承诺日期或价格。",
 		"instructionsSaved": "说明已保存。"
+	},
+	"agentClaim": {
+		"title": "连接 AI 代理",
+		"subtitle": "一个 AI 代理请求连接 {email} 的邮箱。请输入代理向你显示的代码，并选择它可以执行的操作。只批准你正在使用的代理。",
+		"codeLabel": "代理提供的代码",
+		"scopesLabel": "允许它",
+		"noScope": "请至少选择一项权限。",
+		"wrongCode": "代码不匹配。请核对代理显示的代码。",
+		"allow": "连接代理",
+		"deny": "拒绝",
+		"wrongAccount": "此请求针对 {email}，但你当前登录的是 {current}。请以 {email} 登录后继续。",
+		"approvedTitle": "代理已连接",
+		"approvedHint": "返回代理，它将在几秒内获得访问权限。你可以随时断开连接。",
+		"declinedTitle": "已拒绝请求",
+		"declinedHint": "该代理未获得你邮箱的访问权限。",
+		"goneTitle": "此链接已失效",
+		"goneHint": "链接已过期、已被更新的请求取代，或输入错误代码次数过多。请让代理重新开始。"
 	}
 }

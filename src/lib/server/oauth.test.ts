@@ -359,8 +359,12 @@ describe('discovery', () => {
 		assert.deepEqual(as.agent_auth, {
 			skill: `${origin}/auth.md`,
 			register_uri: `${origin}/oauth/register`,
-			identity_types_supported: []
+			identity_endpoint: `${origin}/agent/identity`,
+			claim_endpoint: `${origin}/agent/identity/claim`,
+			identity_types_supported: ['anonymous']
 		});
+		assert.ok(as.grant_types_supported.includes('urn:workos:agent-auth:grant-type:claim'));
+		assert.ok(as.grant_types_supported.includes('urn:ietf:params:oauth:grant-type:jwt-bearer'));
 		assert.equal(
 			'client_id_metadata_document_supported' in as,
 			false,
@@ -412,6 +416,7 @@ describe('login ?next=', () => {
 	test('only the consent page may be resumed', () => {
 		assert.equal(safeNextPath('/oauth/authorize?client_id=x'), '/oauth/authorize?client_id=x');
 		assert.equal(safeNextPath('/inbox'), null);
+		assert.equal(safeNextPath('/agent/claim?attempt=cla_x'), '/agent/claim?attempt=cla_x');
 		assert.equal(safeNextPath('//evil.example/oauth/authorize?x'), null);
 		assert.equal(safeNextPath('https://evil.example/oauth/authorize?x'), null);
 		assert.equal(safeNextPath('/oauth/authorize?a=1\nSet-Cookie: x'), null);

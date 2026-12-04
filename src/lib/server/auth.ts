@@ -426,7 +426,8 @@ export async function setUserPassword(
 		db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
 		db.prepare('DELETE FROM api_tokens WHERE user_id = ?').bind(userId),
 		db.prepare('DELETE FROM oauth_grants WHERE user_id = ?').bind(userId),
-		db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').bind(userId)
+		db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').bind(userId),
+		db.prepare('DELETE FROM agent_identities WHERE user_id = ?').bind(userId)
 	]);
 }
 
@@ -605,6 +606,7 @@ export async function deleteUser(
 		db.prepare(`DELETE FROM api_tokens WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
 		db.prepare(`DELETE FROM oauth_grants WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
 		db.prepare(`DELETE FROM oauth_codes WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
+		db.prepare(`DELETE FROM agent_identities WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
 		db.prepare(`DELETE FROM send_attempts WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
 		db.prepare(`DELETE FROM api_send_budget WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),
 		db.prepare(`DELETE FROM ai_providers WHERE user_id = ? AND ${gone}`).bind(targetId, targetId),

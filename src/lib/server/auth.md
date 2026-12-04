@@ -1,7 +1,9 @@
 # auth.md
 
-How an AI agent gets a token for the Quickinbox mailbox API and MCP server on
-this host. Follow the steps top to bottom. If anything here disagrees with
+How an AI agent gets access to a Quickinbox mailbox on {origin}, through the
+hosted MCP server (`{origin}/mcp`) or the REST API (`{origin}/api/`). The
+resource server and the authorization server are both {origin}. Follow the
+steps top to bottom. If anything here disagrees with
 `/.well-known/oauth-protected-resource`, that metadata wins.
 
 ## 1. Discover
@@ -13,76 +15,137 @@ GET /.well-known/oauth-protected-resource/mcp
 ```json
 {
   "resource": "{origin}/mcp",
+  "resource_name": "Quickinbox MCP",
   "authorization_servers": ["{origin}"],
   "scopes_supported": ["mail:read", "mail:send"],
   "bearer_methods_supported": ["header"]
 }
 ```
 
-The authorization server metadata is at `/.well-known/oauth-authorization-server`.
-Every endpoint below comes from it.
+```http
+GET /.well-known/oauth-authorization-server
+```
+
+The `agent_auth` block names `identity_endpoint`
+(`{origin}/agent/identity`), `claim_endpoint`
+(`{origin}/agent/identity/claim`) and `identity_types_supported:
+["anonymous"]`. `grant_types_supported` includes
+`urn:ietf:params:oauth:grant-type:jwt-bearer` and
+`urn:workos:agent-auth:grant-type:claim`.
 
 ## 2. Pick a method
 
-- **OAuth 2.1 authorization code with PKCE (S256).** The only grant for new
-  clients. The mailbox owner approves the agent in a browser once.
-- **API key.** A key the owner created under Settings works as a bearer token
-  on `/mcp` and `/api/*` with no OAuth flow. Use it when the owner hands you one.
+- **anonymous** (agent-led): register with no account, then ask the mailbox
+  owner to claim you. The owner approves in a browser by typing a code you
+  show them. Use this when you can talk to the owner but cannot open a browser
+  redirect yourself.
+- **OAuth 2.1 authorization code with PKCE**: the standard flow for MCP
+  clients that can handle a browser redirect. See section 8.
+- **API key**: a key the owner created under Settings works as a bearer token
+  on `/mcp` and `/api/*`. Use it when the owner hands you one.
 
-There is no client-credentials grant and no agent-to-agent claim ceremony:
-every token belongs to one human user.
+`identity_assertion` (ID-JAG) and `service_auth` registrations are not
+supported. Every token belongs to one human mailbox owner.
 
-## 3. Register
+## 3. Register (anonymous)
 
 ```http
-POST /oauth/register
+POST /agent/identity
 Content-Type: application/json
 
+{ "type": "anonymous" }
+```
+
+```json
 {
-  "client_name": "My agent",
-  "redirect_uris": ["http://127.0.0.1:8765/callback"],
-  "token_endpoint_auth_method": "none"
+  "registration_id": "reg_…",
+  "registration_type": "anonymous",
+  "identity_assertion": "eyJ…",
+  "assertion_expires": "2026-12-05T00:00:00.000Z",
+  "pre_claim_scopes": [],
+  "claim_url": "{origin}/agent/identity/claim",
+  "claim_token": "clm_…",
+  "claim_token_expires": "2026-12-05T00:00:00.000Z",
+  "post_claim_scopes": ["mail:read", "mail:send"]
 }
 ```
 
-The response carries `client_id`. Only public clients are supported, so there
-is no client secret.
+Keep `claim_token` in memory; it is shown once. Before a claim the identity
+has no access at all (`pre_claim_scopes` is empty). Registration is limited
+to 5 per hour per address (`429 rate_limited`).
 
-## 4. Authorize
+## 4. Claim ceremony
 
-Send the user to:
+Ask the owner for the email address of their mailbox here, then:
 
 ```http
-GET /oauth/authorize?response_type=code&client_id=<client_id>
-    &redirect_uri=<redirect_uri>&scope=mail:read%20mail:send
-    &code_challenge=<S256>&code_challenge_method=S256
-    &resource={origin}/mcp&state=<state>
+POST /agent/identity/claim
+Content-Type: application/json
+
+{ "claim_token": "clm_…", "email": "owner@example.com" }
 ```
 
-Ask only for the scopes the task needs. The user signs in and approves; the
-browser returns to `redirect_uri` with `code`, `state` and `iss`.
+```json
+{
+  "registration_id": "reg_…",
+  "claim_attempt_id": "cla_…",
+  "status": "initiated",
+  "expires_at": "2026-12-05T00:00:00.000Z",
+  "claim_attempt": {
+    "user_code": "482913",
+    "expires_in": 600,
+    "verification_uri": "{origin}/agent/claim?attempt=cla_…",
+    "interval": 5
+  }
+}
+```
 
-## 5. Exchange the code
+Show the owner `verification_uri` and `user_code` in one message. They sign in
+as that email, type the code, choose `mail:read` and optionally `mail:send`,
+and approve. The code is never emailed. Calling the claim endpoint again
+replaces the attempt and invalidates the old link and code.
+
+Errors: `invalid_claim_token` (400), `claimed_or_in_flight` (409),
+`claim_expired` (410, register again).
+
+## 5. Exchange the claim
+
+Poll the token endpoint every `interval` seconds:
 
 ```http
 POST /oauth/token
 Content-Type: application/x-www-form-urlencoded
 
-grant_type=authorization_code&code=<code>&client_id=<client_id>
-&redirect_uri=<redirect_uri>&code_verifier=<verifier>&resource={origin}/mcp
+grant_type=urn:workos:agent-auth:grant-type:claim&claim_token=clm_…
 ```
+
+While waiting: `{"error": "authorization_pending"}`. Once approved:
 
 ```json
 {
-  "access_token": "…",
+  "access_token": "qi_mcp_…",
   "token_type": "Bearer",
   "expires_in": 3600,
-  "refresh_token": "…",
-  "scope": "mail:read mail:send"
+  "refresh_token": "qi_rt_…",
+  "scope": "mail:read",
+  "identity_assertion": "eyJ…",
+  "assertion_expires": "2027-01-03T00:00:00.000Z"
 }
 ```
 
-Refresh with `grant_type=refresh_token`. Refresh tokens rotate; keep the newest.
+The claim token works once. Refresh with `grant_type=refresh_token` and
+`client_id=<registration_id>`, or exchange the new identity assertion for
+fresh tokens:
+
+```http
+POST /oauth/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=eyJ…
+```
+
+Only the assertion returned after the claim is accepted; the pre-claim one is
+not.
 
 ## 6. Use the access_token
 
@@ -96,22 +159,31 @@ The same header works on the REST API, for example `GET /api/mail?view=inbox`.
 
 ## 7. Errors
 
-- `401` with `WWW-Authenticate: Bearer resource_metadata="…"`: no token, or
-  the token is invalid, expired or revoked. Re-run from step 1.
-- `403`: the token lacks the scope, or the daily send cap was reached. The
-  JSON body says which.
-- `invalid_scope` from `/oauth/token`: only `mail:read` and `mail:send` exist.
+- `authorization_pending`: keep polling. `slow_down`: add 5 seconds to the
+  interval.
+- `expired_token`: the code or claim window expired; call the claim endpoint
+  again, or register again after 24 hours.
+- `access_denied`: the owner declined. Do not retry without asking them.
+- `401` with `WWW-Authenticate: Bearer resource_metadata="…"` on `/mcp`: the
+  token is missing, invalid, expired or revoked.
+- `403`: the token lacks the scope, or the daily send cap was reached.
 
 Unauthenticated API calls always get JSON, never a login page.
 
-## 8. Revocation
+## 8. OAuth authorization code (for MCP clients)
+
+Register at `POST /oauth/register` (RFC 7591, public clients only), send the
+owner to `/oauth/authorize` with PKCE S256 and `resource={origin}/mcp`, then
+exchange the code at `/oauth/token` with `grant_type=authorization_code`.
+
+## 9. Revocation
 
 ```http
 POST /oauth/revoke
 Content-Type: application/x-www-form-urlencoded
 
-token=<access_or_refresh_token>&client_id=<client_id>
+token=<access_or_refresh_token>
 ```
 
-Always returns `200`. Users can also revoke any agent under Settings →
-Connections, which takes effect immediately.
+Always returns `200`. The owner can disconnect any agent under Settings →
+Connections, which also revokes its identity assertion immediately.

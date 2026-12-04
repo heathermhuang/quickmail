@@ -38,7 +38,14 @@ import {
  * `/oauth/authorize` is deliberately absent — that is the consent page and
  * uses the normal session flow.
  */
-const MCP_PREFIXES = ['/mcp', '/oauth/register', '/oauth/token', '/oauth/revoke', '/.well-known/oauth-'];
+const MCP_PREFIXES = [
+	'/mcp',
+	'/oauth/register',
+	'/oauth/token',
+	'/oauth/revoke',
+	'/.well-known/oauth-',
+	'/agent/identity'
+];
 
 function isMcpPath(pathname: string): boolean {
 	return MCP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
