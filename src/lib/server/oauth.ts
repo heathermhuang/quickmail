@@ -68,7 +68,11 @@ export function authorizationServerMetadata(origin: string) {
 		revocation_endpoint_auth_methods_supported: ['none'],
 		code_challenge_methods_supported: ['S256'],
 		authorization_response_iss_parameter_supported: true,
-		service_documentation: `${origin}/settings/connections`
+		service_documentation: `${origin}/settings/connections`,
+		// auth.md (workos.com/auth-md): point agents at the walkthrough. The
+		// agent-identity registration and claim endpoints that protocol defines
+		// do not exist here, so no identity type is advertised.
+		agent_auth: { skill: `${origin}/auth.md`, identity_types_supported: [] }
 	};
 }
 
