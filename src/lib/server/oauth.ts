@@ -69,10 +69,15 @@ export function authorizationServerMetadata(origin: string) {
 		code_challenge_methods_supported: ['S256'],
 		authorization_response_iss_parameter_supported: true,
 		service_documentation: `${origin}/settings/connections`,
-		// auth.md (workos.com/auth-md): point agents at the walkthrough. The
-		// agent-identity registration and claim endpoints that protocol defines
-		// do not exist here, so no identity type is advertised.
-		agent_auth: { skill: `${origin}/auth.md`, identity_types_supported: [] }
+		// auth.md (workos.com/auth-md): point agents at the walkthrough and at
+		// RFC 7591 client registration. The agent-identity and claim endpoints
+		// that protocol also defines do not exist here, so no identity type is
+		// advertised.
+		agent_auth: {
+			skill: `${origin}/auth.md`,
+			register_uri: `${origin}/oauth/register`,
+			identity_types_supported: []
+		}
 	};
 }
 
