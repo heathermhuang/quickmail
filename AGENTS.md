@@ -90,8 +90,19 @@ The legal-page design tokens in `legal-page.ts` are copied from
 
 The `test` script in `package.json` enumerates every test file by path rather
 than globbing. **A new `*.test.ts` will silently never run until you add it to
-that list.** As of this writing the list matches `find src cli -name '*.test.ts'`
-exactly; check that they still agree if coverage looks suspiciously green.
+that list.** The list should match `find src cli -name '*.test.ts'` with one
+upstream exception: `managed-domains.test.ts` runs under `bun run test:domains`
+(which CI runs) instead. Check that they still agree if coverage looks
+suspiciously green.
+
+## Fork-only migrations are numbered 9001+
+
+Upstream numbers its migrations 0001, 0002, … and D1 tracks what has run by
+**filename**. A fork migration that takes the next free upstream number collides
+with whatever upstream ships next (this happened with 0031). Number fork-only
+migrations from 9001 upward and never rename one that has run on the live
+database unless it is idempotent (`IF NOT EXISTS`), because the new name runs
+again.
 
 ## The build rewrites the Worker entry point
 

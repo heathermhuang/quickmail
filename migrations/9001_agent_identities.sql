@@ -1,11 +1,17 @@
 -- Anonymous agent identities (auth.md, workos.com/auth-md).
 --
+-- Fork-only migration. It first shipped as 0031_agent_identities.sql, which
+-- collided with upstream 0031_managed_domains.sql. D1 tracks migrations by
+-- filename, so a database that ran the old name runs this one again: IF NOT
+-- EXISTS makes that a no-op. Fork migrations live at 9001+ so upstream numbers
+-- never collide again.
+--
 -- An agent registers with no account, receives a claim token, and asks the
 -- mailbox owner to claim it: the owner signs in, types a 6-digit code the agent
 -- showed them, and picks scopes. Until then the identity can do nothing. After
 -- the claim, the agent redeems the claim token once for ordinary OAuth tokens
 -- (oauth_grants, client_id = this id). Secrets are stored as SHA-256 hashes.
-CREATE TABLE agent_identities (
+CREATE TABLE IF NOT EXISTS agent_identities (
 	id                  TEXT PRIMARY KEY,
 	claim_token_hash    TEXT NOT NULL UNIQUE,
 	-- Outer window: the identity must be claimed before this or it is dropped.
@@ -28,4 +34,4 @@ CREATE TABLE agent_identities (
 	created_at          TEXT NOT NULL
 );
 
-CREATE INDEX idx_agent_identities_user ON agent_identities(user_id);
+CREATE INDEX IF NOT EXISTS idx_agent_identities_user ON agent_identities(user_id);

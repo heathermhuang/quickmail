@@ -5,6 +5,7 @@ import {
 	type CloudflareInboundMessage
 } from './lib/server/cloudflare-inbound';
 import { allowCrossSiteOAuthPost } from './lib/server/oauth-csrf';
+import { isProviderKind } from './lib/server/email-provider';
 // Renamed from `_worker.js` by `scripts/wrap-cloudflare-worker.mjs` after `vite build`.
 // @ts-expect-error file is created at build time
 import sveltekit from '../.svelte-kit/cloudflare/_sveltekit.js';
@@ -28,11 +29,7 @@ export default {
 	},
 
 	async email(message: CloudflareInboundMessage, env: Env, ctx: ExecutionContext) {
-		if (env.EMAIL_PROVIDER?.trim().toLowerCase() !== 'cloudflare') {
-			message.setReject('Cloudflare email provider is not enabled');
-			return;
-		}
-
+		const configured = env.EMAIL_PROVIDER?.trim().toLowerCase();
 		const inboundEnv: CloudflareInboundEnv = {
 			DB: env.DB,
 			ATTACHMENTS: env.ATTACHMENTS,
@@ -44,6 +41,7 @@ export default {
 			TELEGRAM_THREAD_ID: env.TELEGRAM_THREAD_ID,
 			APP_URL: env.APP_URL,
 			TYPESAFE_API_KEY: env.TYPESAFE_API_KEY,
+			legacyProvider: isProviderKind(configured) ? configured : null,
 			waitUntil: (promise) => ctx.waitUntil(promise)
 		};
 
